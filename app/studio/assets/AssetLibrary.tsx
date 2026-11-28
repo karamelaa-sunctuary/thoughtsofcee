@@ -27,7 +27,8 @@ export default function AssetLibrary() {
   const [campaign, setCampaign] = useState("");
   const [slideNumber, setSlideNumber] = useState("");
   const [prompt, setPrompt] = useState("");
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const [uploadProgress, setUploadProgress] = useState({ done: 0, total: 0 });
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
@@ -57,29 +58,29 @@ export default function AssetLibrary() {
 
   async function uploadAsset(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!file || !projectId) { setError("Choose a project and an image first."); return; }
-    setUploading(true); setError(""); setNotice("");
+    if (!files.length || !projectId) { setError("Choose a project and at least one image first."); return; }
+    if (files.length > 30) { setError("Please upload no more than 30 images per batch."); return; }
+    setUploading(true); setError(""); setNotice(""); setUploadProgress({ done: 0, total: files.length });
+    const failures: string[] = []; let succeeded = 0;
     try {
-      const form = new FormData();
-      form.set("file", file);
-      form.set("project_id", projectId);
-      form.set("asset_type", assetType);
-      form.set("character_name", characterName);
-      form.set("campaign", campaign);
-      form.set("slide_number", slideNumber);
-      form.set("prompt", prompt);
-      const response = await fetch("/api/studio/assets", { method: "POST", body: form });
-      const data = await response.json();
-      if (response.status === 401) { setNeedsAuth(true); throw new Error("Please verify your Founder account below before saving assets."); }
-      if (!response.ok) throw new Error(data.error || "Upload failed.");
-      setNotice("Asset saved securely. It is available to the Founder workspace; specialist access will be connected in the next orchestration step.");
-      setFile(null); setCampaign(""); setSlideNumber(""); setPrompt("");
-      const input = document.getElementById("studio-asset-file") as HTMLInputElement | null;
-      if (input) input.value = "";
+      for (let index = 0; index < files.length; index += 1) {
+        const currentFile = files[index]; const form = new FormData();
+        form.set("file", currentFile); form.set("project_id", projectId); form.set("asset_type", assetType);
+        form.set("character_name", assetType === "character_reference" ? characterName : "");
+        form.set("campaign", campaign); form.set("slide_number", slideNumber); form.set("prompt", prompt);
+        try {
+          const response = await fetch("/api/studio/assets", { method: "POST", body: form }); const data = await response.json();
+          if (response.status === 401) { setNeedsAuth(true); throw new Error("Founder verification expired. Sign in again to continue."); }
+          if (!response.ok) throw new Error(data.error || "Upload failed."); succeeded += 1;
+        } catch (e) { failures.push(currentFile.name + ": " + (e instanceof Error ? e.message : "Upload failed")); if (e instanceof Error && e.message.includes("Founder verification")) break; }
+        finally { setUploadProgress({ done: index + 1, total: files.length }); }
+      }
+      setNotice(succeeded + " of " + files.length + " images saved as private draft assets." + (failures.length ? " " + failures.length + " failed; see details below." : " All are awaiting Founder approval."));
+      if (failures.length) setError(failures.slice(0, 5).join(" · ") + (failures.length > 5 ? " · and " + (failures.length - 5) + " more" : ""));
+      setFiles([]); setCampaign(""); setSlideNumber(""); setPrompt("");
+      const input = document.getElementById("studio-asset-file") as HTMLInputElement | null; if (input) input.value = "";
       await refresh(projectId);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Upload failed.");
-    } finally { setUploading(false); }
+    } finally { setUploading(false); setUploadProgress({ done: 0, total: 0 }); }
   }
 
   const visibleAssets = projectId ? assets.filter((asset) => asset.project_id === projectId) : assets;
@@ -133,9 +134,11 @@ export default function AssetLibrary() {
       <label className="mt-4 block text-[10px] font-bold uppercase tracking-wider text-[#765D4B]">Image prompt / notes</label>
       <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3} maxLength={2000} className="mt-2 w-full border border-[#CFC4B7] bg-white p-3 text-sm" placeholder="Character details, visual direction, generation prompt…"/>
       <label className="mt-4 block text-[10px] font-bold uppercase tracking-wider text-[#765D4B]">Image file</label>
-      <input id="studio-asset-file" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="mt-2 block w-full text-xs file:mr-3 file:border-0 file:bg-black file:px-3 file:py-2 file:text-[10px] file:font-bold file:uppercase file:text-[#EAE4DB]" required/>
-      <p className="mt-2 text-[10px] leading-5 text-[#8A7A6B]">PNG, JPEG or WebP · maximum 15 MB. Private storage.</p>
-      <button disabled={uploading || !file || !projectId} className="mt-5 w-full bg-black px-5 py-3 text-[10px] font-bold uppercase tracking-[.15em] text-[#EAE4DB] disabled:opacity-50">{uploading ? "Saving asset…" : "Save to Asset Library"}</button>
+      <input id="studio-asset-file" type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={(e) => setFiles(Array.from(e.target.files ?? []))} className="mt-2 block w-full text-xs file:mr-3 file:border-0 file:bg-black file:px-3 file:py-2 file:text-[10px] file:font-bold file:uppercase file:text-[#EAE4DB]" required/>
+      <p className="mt-2 text-[10px] leading-5 text-[#8A7A6B]">Select up to 30 PNG, JPEG or WebP images per batch · maximum 15 MB each. Private storage.</p>
+      {files.length > 0 && <p className="mt-2 text-xs text-[#514941]">{files.length} images selected</p>}
+      {uploading && <div className="mt-3" aria-live="polite"><div className="flex justify-between text-[10px] text-[#765D4B]"><span>Uploading images</span><span>{uploadProgress.done}/{uploadProgress.total}</span></div><div className="mt-1 h-1.5 overflow-hidden bg-[#D8CFC4]"><div className="h-full bg-[#765D4B] transition-all" style={{ width: uploadProgress.total ? ((uploadProgress.done / uploadProgress.total) * 100) + "%" : "0%" }}/></div></div>}
+      <button disabled={uploading || !files.length || !projectId} className="mt-5 w-full bg-black px-5 py-3 text-[10px] font-bold uppercase tracking-[.15em] text-[#EAE4DB] disabled:opacity-50">{uploading ? "Uploading " + uploadProgress.done + "/" + uploadProgress.total + "…" : "Upload " + (files.length || "") + " images to Library"}</button>
     </form>
 
     <section>
