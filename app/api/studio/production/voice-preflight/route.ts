@@ -58,8 +58,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       error: "The approved Kar narration exceeds the 5,000-character hard limit. No text was truncated and no audio was generated.",
       character_count: characterCount,
-    script_sha256: createHash("sha256").update(narration).digest("hex"),
-      hard_limit: HARD_CHARACTER_LIMIT,
+    hard_limit: HARD_CHARACTER_LIMIT,
     }, { status: 422 });
   }
 
@@ -107,7 +106,11 @@ export async function POST(request: Request) {
   const withinIncludedAllowance = remaining !== null && characterCount <= remaining;
   const rate = Number(process.env.ELEVENLABS_USD_PER_1000_CHARS);
   const hasRate = Number.isFinite(rate) && rate >= 0;
-  const estimatedUsd = hasRate ? Number((characterCount / 1000 * rate).toFixed(4)) : null;
+  // If the request fits within the remaining prepaid plan quota, the incremental
+  // charge for this render is $0. This does not represent the monthly plan fee.
+  const estimatedUsd = withinIncludedAllowance
+    ? 0
+    : hasRate ? Number((characterCount / 1000 * rate).toFixed(4)) : null;
 
   return NextResponse.json({
     ok: true,
@@ -126,10 +129,12 @@ export async function POST(request: Request) {
     subscription_characters_remaining: remaining,
     covered_by_included_quota: withinIncludedAllowance,
     estimated_incremental_usd: estimatedUsd,
-    cost_status: hasRate ? "estimated" : "pricing_rate_required",
-    price_note: hasRate
-      ? "Estimate uses the ELEVENLABS_USD_PER_1000_CHARS server setting; verify it against the current plan before approval."
-      : "ElevenLabs does not return a per-request USD price from the subscription endpoint. Configure ELEVENLABS_USD_PER_1000_CHARS from the current plan pricing before this production can be approved.",
+    cost_status: withinIncludedAllowance ? "included_quota" : hasRate ? "estimated" : "pricing_rate_required",
+    price_note: withinIncludedAllowance
+      ? "This narration fits within the remaining included Starter plan quota. Estimated incremental charge for this request is $0.00; the existing monthly subscription fee is not included in this figure."
+      : hasRate
+        ? "Estimate uses the ELEVENLABS_USD_PER_1000_CHARS server setting; verify it against the current plan before approval."
+        : "The narration exceeds remaining included quota. Configure ELEVENLABS_USD_PER_1000_CHARS from the current plan overage pricing before this production can be approved.",
     generated: false,
     saved: false,
     published: false,
