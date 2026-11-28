@@ -101,7 +101,7 @@ export async function POST(request: Request) {
   const saveRun=async(agentId:string,runNumber:number,result:ModelResult)=>{
     const {error}=await founder.supabase.rpc("studio_content_record_run",{
       p_task_id:taskId,p_project_id:projectId,p_agent_id:agentId,p_run_number:runNumber,
-      p_provider:PROVIDER,p_model:runNumber===1?BRAIN_MODEL:SPECIALIST_MODEL,
+      p_provider:PROVIDER,p_model:SPECIALIST_MODEL,
       p_status:"succeeded",p_output:result.output,p_error:null,
       p_prompt_tokens:result.promptTokens,p_output_tokens:result.outputTokens,
     });
