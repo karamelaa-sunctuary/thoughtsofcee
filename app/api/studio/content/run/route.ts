@@ -1,7 +1,7 @@
 import {NextResponse} from "next/server";
 import {getFounderContext} from "@/lib/supabase/founder";
 export const runtime="nodejs";export const dynamic="force-dynamic";
-const MODEL="gemini-3.1-flash-lite",PROVIDER="google",LIMIT=.05,IN_RATE=.25,OUT_RATE=1.5,MAX_INPUT=12000;
+const MODEL="gemini-3.1-flash-lite",PROVIDER="google",LIMIT=.05,IN_RATE=.25,OUT_RATE=1.5,MAX_INPUT=40000;
 const PROJECTS=["d1f3b614-504e-4b77-8b0f-3635a0138712","4dbf44af-bbc0-4595-b732-aaa79dc95d8c"];
 type O=Record<string,unknown>;type R={output:O;promptTokens:number;outputTokens:number;costUsd:number};
 const usd=(i:number,o:number)=>(i*IN_RATE+o*OUT_RATE)/1e6;
@@ -11,7 +11,9 @@ async function generate(a:{key:string;instruction:string;input:unknown;maxOut:nu
  const base="https://generativelanguage.googleapis.com/v1beta/models/"+MODEL,serialized=JSON.stringify(a.input);
  const count=await fetch(base+":countTokens",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":a.key},body:JSON.stringify({systemInstruction:{parts:[{text:a.instruction}]},contents:[{role:"user",parts:[{text:serialized}]}]}),cache:"no-store",signal:AbortSignal.timeout(30000)});
  const cd=await count.json().catch(()=>null),input=Number(cd?.totalTokens);
- if(!count.ok||!Number.isInteger(input)||input<1||input>MAX_INPUT)throw Error("Token preflight failed or request is too large; generation was stopped.");
+ if(!count.ok)throw Error("Gemini token counting failed (HTTP "+count.status+"); generation was stopped.");
+ if(!Number.isInteger(input)||input<1)throw Error("Gemini token counting returned no valid token total; generation was stopped.");
+ if(input>MAX_INPUT)throw Error("This step contains "+input.toLocaleString()+" input tokens; the safe per-call limit is "+MAX_INPUT.toLocaleString()+". Shorten the brief or reduce saved project context.");
  const reserve=usd(input,a.maxOut),reserved=await a.db.rpc("studio_content_budget_reserve",{p_task_id:a.task,p_project_id:a.project,p_amount_usd:reserve,p_limit_usd:LIMIT});
  if(reserved.error||reserved.data!==true)throw Error("The remaining US$0.05 task budget cannot cover this call. No generation was started.");
  const response=await fetch(base+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":a.key},body:JSON.stringify({systemInstruction:{parts:[{text:a.instruction}]},contents:[{role:"user",parts:[{text:serialized}]}],generationConfig:{temperature:.55,maxOutputTokens:a.maxOut,responseMimeType:"application/json"}}),cache:"no-store",signal:AbortSignal.timeout(90000)});
