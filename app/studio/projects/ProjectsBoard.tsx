@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { FolderKanban, Plus, RefreshCw, Sparkles } from "lucide-react";
 
 type Project = {
@@ -63,7 +63,7 @@ export default function ProjectsBoard() {
     } finally { setBusy(false); }
   }
 
-  async function addProject(event: React.FormEvent<HTMLFormElement>) {
+  async function addProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!title.trim()) return;
     setBusy(true); setError(""); setNotice("");
