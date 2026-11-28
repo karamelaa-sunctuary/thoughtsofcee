@@ -34,6 +34,7 @@ export default async function BrainPage() {
         <span className="border border-[#CFC4B7] px-3 py-2 text-[#765D4B]">No autonomous publishing</span>
         <span className="border border-[#CFC4B7] px-3 py-2 text-[#765D4B]">Founder approval required</span>
       </div>
+      <div className="mt-7"><Link href="/studio/content-team" className="inline-flex items-center gap-2 bg-black px-5 py-3 text-[10px] font-bold uppercase tracking-[.15em] text-[#EAE4DB]">Open Content Team workspace →</Link></div>
       <div className="mt-9"><BrainConsole configured={configured}/></div>
     </div>
   </main>;
