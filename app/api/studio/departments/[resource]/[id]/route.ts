@@ -99,7 +99,7 @@ export async function POST(request: Request, context: { params: Promise<{ resour
           return result.data?.signedUrl || null;
         };
         const mappedSlides = await Promise.all(slides.map(async (slide: any, index: number) => {
-          const art = artwork[index % Math.max(artwork.length, 1)];
+          const art = artwork[index] || null;
           const characterRefs = await Promise.all(characters.map(async (a: any) => ({
             asset_id: a.id, file_name: a.file_name, character_name: a.character_name, url: await signed(a),
           })));
