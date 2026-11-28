@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import StudioSupabaseSignIn from "./StudioSupabaseSignIn";
 
 type Project = { id: string; title: string };
 type Asset = {
@@ -31,6 +32,7 @@ export default function AssetLibrary() {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [needsAuth, setNeedsAuth] = useState(false);
 
   const refresh = useCallback(async (selectedProject?: string) => {
     setLoading(true);
@@ -39,7 +41,9 @@ export default function AssetLibrary() {
       const query = selectedProject ? `?project_id=${encodeURIComponent(selectedProject)}` : "";
       const response = await fetch(`/api/studio/assets${query}`, { cache: "no-store" });
       const data = await response.json();
+      if (response.status === 401) { setNeedsAuth(true); setAssets([]); return; }
       if (!response.ok) throw new Error(data.error || "Asset library could not be loaded.");
+      setNeedsAuth(false);
       setProjects(data.projects ?? []);
       setAssets(data.assets ?? []);
       setProjectId((current) => current || data.projects?.[0]?.id || "");
@@ -65,6 +69,7 @@ export default function AssetLibrary() {
       form.set("prompt", prompt);
       const response = await fetch("/api/studio/assets", { method: "POST", body: form });
       const data = await response.json();
+      if (response.status === 401) { setNeedsAuth(true); throw new Error("Please verify your Founder account below before saving assets."); }
       if (!response.ok) throw new Error(data.error || "Upload failed.");
       setNotice("Asset saved securely. It is available to the Founder workspace; specialist access will be connected in the next orchestration step.");
       setFile(null); setCampaign(""); setSlideNumber(""); setPrompt("");
@@ -120,6 +125,7 @@ export default function AssetLibrary() {
           {projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}
         </select>
       </div>
+      {needsAuth && <StudioSupabaseSignIn onSignedIn={() => { setNeedsAuth(false); setNotice("Founder account verified. Your private projects and assets are now loading."); void refresh(projectId); }} />}
       {notice && <p className="mt-4 border-l-2 border-[#765D4B] pl-3 text-xs text-[#292522]">{notice}</p>}
       {error && <p role="alert" className="mt-4 border-l-2 border-red-700 pl-3 text-xs text-red-800">{error}</p>}
       {loading ? <p className="py-10 text-xs text-[#6B625A]">Loading assets…</p> : visibleAssets.length === 0 ? <div className="mt-5 border border-dashed border-[#B9AA9A] p-10 text-center"><p className="text-[10px] uppercase tracking-[.15em] text-[#765D4B]">No assets saved yet</p><p className="mt-2 text-xs text-[#6B625A]">Start with the official Mini Kar character reference.</p></div> :
