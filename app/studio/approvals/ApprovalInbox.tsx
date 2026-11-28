@@ -84,11 +84,13 @@ export default function ApprovalInbox() {
       {typeof body === "string" && <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#514941]">{body}</p>}
       <div className="mt-4 flex flex-wrap gap-2">
         {kind === "tasks" ? <>
+          <button disabled={previewBusy === item.id} onClick={() => void openPreview(item)} className="inline-flex items-center gap-2 border border-[#765D4B] px-4 py-2 text-xs font-semibold disabled:opacity-50">{previewBusy === item.id ? "Loading preview…" : "Review full package"}</button>
           <button disabled={busy === key} onClick={() => void act(kind, item, "approved")} className="inline-flex items-center gap-2 bg-black px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"><Check size={14}/> Approve</button>
           <button disabled={busy === key} onClick={() => void act(kind, item, "changes_requested")} className="inline-flex items-center gap-2 border border-[#CFC4B7] px-4 py-2 text-xs font-semibold disabled:opacity-50"><RefreshCw size={14}/> Request changes</button>
           <button disabled={busy === key} onClick={() => void act(kind, item, "rejected")} className="inline-flex items-center gap-2 border border-[#CFC4B7] px-4 py-2 text-xs font-semibold disabled:opacity-50"><X size={14}/> Reject</button>
         </> : <button disabled={busy === key} onClick={() => void act(kind, item)} className="inline-flex items-center gap-2 bg-black px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"><Check size={14}/> Approve {kind === "memory" ? "memory" : "instruction"}</button>}
       </div>
+      {kind === "tasks" && <label className="mt-3 block text-xs font-semibold text-[#514941]">Revision instructions (optional)<textarea value={revisionNotes[item.id] || ""} onChange={e => setRevisionNotes(prev => ({ ...prev, [item.id]: e.target.value }))} rows={3} maxLength={4000} placeholder="Tell the team exactly what to change before you request revisions…" className="mt-2 w-full border border-[#CFC4B7] bg-[#F5F0E9] p-3 text-sm font-normal leading-6"/></label>}
     </article>;
   }
 
