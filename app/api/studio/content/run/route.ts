@@ -28,7 +28,14 @@ async function generate(a:{key:string;instruction:string;input:unknown;maxOut:nu
 }
 export async function GET(req:Request){
  const f=await getFounderContext();if(!f)return NextResponse.json({error:"Verified founder identity required."},{status:401});
- const taskId=new URL(req.url).searchParams.get("task_id");
+ const url=new URL(req.url);
+ if(url.searchParams.get("history")==="1"){
+  const all=await f.supabase.rpc("studio_task_list",{p_status:null});
+  if(all.error||!Array.isArray(all.data))return NextResponse.json({error:"Production history could not be loaded."},{status:503});
+  const history=all.data.filter((t:O)=>PROJECTS.includes(String(t.project_id))).slice(0,100);
+  return NextResponse.json({ok:true,history});
+ }
+ const taskId=url.searchParams.get("task_id");
  if(taskId){
   const result=await f.supabase.rpc("studio_content_review_get",{p_task_id:taskId});
   if(result.error||!result.data)return NextResponse.json({error:"Review package not found."},{status:404});
