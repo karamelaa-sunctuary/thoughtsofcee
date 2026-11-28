@@ -5,8 +5,10 @@ import Link from "next/link";
 import ProductionRenderer from "./ProductionRenderer";
 
 type Slide = { slide_number: number; dialogue: string; on_image_text: string; artwork_url: string | null; artwork_name: string };
+type Character = { name: string; file_name: string; image_url: string | null };
+type Characters = { kar: Character | null; mini_kar: Character | null };
 type Word = { text: string; start: number; end: number };
-type Review = { ok: boolean; error?: string; title: string; slides: Slide[]; aspect_ratio: string; audio_url: string; words: Word[]; mini_kar_audio_url: string | null; mini_kar_words: Word[]; video_url: string | null; video_status: string; published: boolean };
+type Review = { ok: boolean; error?: string; title: string; slides: Slide[]; characters: Characters; aspect_ratio: string; audio_url: string; words: Word[]; mini_kar_audio_url: string | null; mini_kar_words: Word[]; video_url: string | null; video_status: string; published: boolean };
 
 export default function ProductionReviewWorkspace() {
   const [data, setData] = useState<Review | null>(null);
@@ -38,11 +40,14 @@ export default function ProductionReviewWorkspace() {
             <div className="border border-[#CFC4B7] bg-white/50 p-4"><p className="text-[9px] font-bold uppercase tracking-[.16em] text-[#765D4B]">Mini Kar · Jessica</p>{data.mini_kar_audio_url ? <audio className="mt-3 w-full" controls preload="none" src={data.mini_kar_audio_url}/> : <p className="mt-3 text-xs text-[#6B625A]">Private Mini Kar audio is not available.</p>}</div>
           </div>
         </section>
+        <section className="mt-8 grid gap-4 sm:grid-cols-2">
+          {([["KAR · APPROVED CHARACTER", data.characters?.kar], ["MINI KAR · APPROVED CHARACTER", data.characters?.mini_kar]] as const).map(([label, character]) => <div key={label} className="border border-[#CFC4B7] bg-[#F5F0E9] p-4"><p className="text-[9px] font-bold uppercase tracking-[.16em] text-[#765D4B]">{label}</p>{character?.image_url ? <img src={character.image_url} alt={character.file_name} className="mt-3 aspect-[4/5] max-h-[340px] w-full object-contain bg-[#EAE4DB]"/> : <p className="mt-3 text-xs text-[#6B625A]">Approved character image unavailable</p>}<p className="mt-2 text-[10px] text-[#6B625A]">{character?.file_name || "No approved reference found"}</p></div>)}
+        </section>
         <div className="mt-10 flex items-end justify-between gap-4"><div><p className="text-[9px] font-bold uppercase tracking-[.18em] text-[#765D4B]">Approved storyboard</p><h2 className="mt-2 text-3xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">SEVEN SCENES.</h2></div><p className="text-right text-[10px] text-[#6B625A]">Artwork and dialogue<br/>from the approved brief</p></div>
         <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {data.slides.map(slide => <article key={slide.slide_number} className="overflow-hidden border border-[#CFC4B7] bg-[#F5F0E9]">
             <div className="relative aspect-[9/16] bg-[#D8D0C6]">{slide.artwork_url ? <img src={slide.artwork_url} alt={slide.artwork_name || `Scene ${slide.slide_number}`} className="h-full w-full object-cover"/> : <div className="flex h-full items-center justify-center p-6 text-center text-xs text-[#6B625A]">Approved artwork unavailable</div>}<span className="absolute left-3 top-3 bg-black px-2 py-1 text-[10px] text-white">SCENE {String(slide.slide_number).padStart(2,"0")}</span></div>
-            <div className="p-4"><p className="text-xs font-semibold leading-5">{slide.dialogue}</p><p className="mt-3 border-t border-[#CFC4B7] pt-3 text-[11px] italic text-[#765D4B]">{slide.on_image_text}</p></div>
+            <div className="p-4"><p className="mb-2 text-[9px] font-bold uppercase tracking-[.14em] text-[#765D4B]">{/^Mini\\s+Kar\\s*:/i.test(slide.dialogue) ? "MINI KAR SPEAKS" : "KAR SPEAKS"}</p><p className="text-xs font-semibold leading-5">{slide.dialogue}</p><p className="mt-3 border-t border-[#CFC4B7] pt-3 text-[11px] italic text-[#765D4B]">{slide.on_image_text}</p></div>
           </article>)}
         </div>
         <section className="mt-10 border border-[#CFC4B7] bg-[#F5F0E9] p-5 sm:p-7">
@@ -54,7 +59,7 @@ export default function ProductionReviewWorkspace() {
           </> : <>
             <h2 className="mt-2 text-2xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">ASSEMBLE THE PRIVATE PREVIEW.</h2>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-[#514941]">The browser will combine the approved artwork with the existing Kar and Mini Kar voice tracks, use their word timings to place each scene, and save a private 9:16 WebM preview. No new voice generation, paid rendering service, or publishing.</p>
-            <ProductionRenderer slides={data.slides} karAudioUrl={data.audio_url} miniAudioUrl={data.mini_kar_audio_url} karWords={data.words || []} miniWords={data.mini_kar_words || []} onReady={(url) => setData(current => current ? { ...current, video_url: url, video_status: "rendered_private" } : current)} />
+            <ProductionRenderer characters={data.characters} slides={data.slides} karAudioUrl={data.audio_url} miniAudioUrl={data.mini_kar_audio_url} karWords={data.words || []} miniWords={data.mini_kar_words || []} onReady={(url) => setData(current => current ? { ...current, video_url: url, video_status: "rendered_private" } : current)} />
           </>}
           <div className="mt-5 flex flex-wrap gap-3"><button disabled className="cursor-not-allowed bg-[#CFC4B7] px-5 py-3 text-[10px] font-bold uppercase tracking-[.12em] text-[#6B625A]">Approve final video · locked</button><button disabled className="cursor-not-allowed border border-[#CFC4B7] px-5 py-3 text-[10px] font-bold uppercase tracking-[.12em] text-[#8A7A6B]">Request revision · awaiting review workflow</button></div>
         </section>
