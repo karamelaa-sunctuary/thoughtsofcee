@@ -1,0 +1,132 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+type Project = { id: string; title: string };
+type Asset = {
+  id: string; project_id: string; file_name: string; mime_type: string; size_bytes: number;
+  asset_type: string; character_name: string | null; campaign: string | null;
+  slide_number: number | null; prompt: string | null; approval_status: string;
+  created_at: string; signed_url: string | null;
+};
+
+const assetLabels: Record<string, string> = {
+  character_reference: "Character reference",
+  slide_artwork: "Slide artwork",
+  brand_asset: "Brand asset",
+  other: "Other",
+};
+
+export default function AssetLibrary() {
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [assets, setAssets] = useState<Asset[]>([]);
+  const [projectId, setProjectId] = useState("");
+  const [assetType, setAssetType] = useState("character_reference");
+  const [characterName, setCharacterName] = useState("Mini Kar");
+  const [campaign, setCampaign] = useState("");
+  const [slideNumber, setSlideNumber] = useState("");
+  const [prompt, setPrompt] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const refresh = useCallback(async (selectedProject?: string) => {
+    setLoading(true);
+    setError("");
+    try {
+      const query = selectedProject ? `?project_id=${encodeURIComponent(selectedProject)}` : "";
+      const response = await fetch(`/api/studio/assets${query}`, { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Asset library could not be loaded.");
+      setProjects(data.projects ?? []);
+      setAssets(data.assets ?? []);
+      setProjectId((current) => current || data.projects?.[0]?.id || "");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Asset library could not be loaded.");
+    } finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  async function uploadAsset(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!file || !projectId) { setError("Choose a project and an image first."); return; }
+    setUploading(true); setError(""); setNotice("");
+    try {
+      const form = new FormData();
+      form.set("file", file);
+      form.set("project_id", projectId);
+      form.set("asset_type", assetType);
+      form.set("character_name", characterName);
+      form.set("campaign", campaign);
+      form.set("slide_number", slideNumber);
+      form.set("prompt", prompt);
+      const response = await fetch("/api/studio/assets", { method: "POST", body: form });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Upload failed.");
+      setNotice("Asset saved securely. It is available to the Founder workspace; specialist access will be connected in the next orchestration step.");
+      setFile(null); setCampaign(""); setSlideNumber(""); setPrompt("");
+      const input = document.getElementById("studio-asset-file") as HTMLInputElement | null;
+      if (input) input.value = "";
+      await refresh(projectId);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Upload failed.");
+    } finally { setUploading(false); }
+  }
+
+  const visibleAssets = projectId ? assets.filter((asset) => asset.project_id === projectId) : assets;
+
+  return <div className="grid gap-8 lg:grid-cols-[360px_1fr]">
+    <form onSubmit={uploadAsset} className="h-fit border border-[#CFC4B7] bg-[#F5F0E9] p-5">
+      <p className="text-[9px] font-bold uppercase tracking-[.2em] text-[#765D4B]">Add to the library</p>
+      <h2 className="mt-2 text-2xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">SAVE AN ASSET</h2>
+      <label className="mt-5 block text-[10px] font-bold uppercase tracking-wider text-[#765D4B]">Project</label>
+      <select className="mt-2 w-full border border-[#CFC4B7] bg-white p-3 text-sm" value={projectId} onChange={(e) => setProjectId(e.target.value)} required>
+        <option value="">Choose project</option>
+        {projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}
+      </select>
+      <label className="mt-4 block text-[10px] font-bold uppercase tracking-wider text-[#765D4B]">Asset type</label>
+      <select className="mt-2 w-full border border-[#CFC4B7] bg-white p-3 text-sm" value={assetType} onChange={(e) => setAssetType(e.target.value)}>
+        <option value="character_reference">Character reference</option>
+        <option value="slide_artwork">Slide artwork</option>
+        <option value="brand_asset">Brand asset</option>
+        <option value="other">Other</option>
+      </select>
+      {assetType === "character_reference" && <>
+        <label className="mt-4 block text-[10px] font-bold uppercase tracking-wider text-[#765D4B]">Character</label>
+        <input value={characterName} onChange={(e) => setCharacterName(e.target.value)} className="mt-2 w-full border border-[#CFC4B7] bg-white p-3 text-sm" placeholder="e.g. Mini Kar"/>
+      </>}
+      <label className="mt-4 block text-[10px] font-bold uppercase tracking-wider text-[#765D4B]">Campaign / collection</label>
+      <input value={campaign} onChange={(e) => setCampaign(e.target.value)} className="mt-2 w-full border border-[#CFC4B7] bg-white p-3 text-sm" placeholder="e.g. Give them some grace"/>
+      {assetType === "slide_artwork" && <>
+        <label className="mt-4 block text-[10px] font-bold uppercase tracking-wider text-[#765D4B]">Slide number</label>
+        <input type="number" min="1" max="30" value={slideNumber} onChange={(e) => setSlideNumber(e.target.value)} className="mt-2 w-full border border-[#CFC4B7] bg-white p-3 text-sm" placeholder="1–30"/>
+      </>}
+      <label className="mt-4 block text-[10px] font-bold uppercase tracking-wider text-[#765D4B]">Image prompt / notes</label>
+      <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3} maxLength={2000} className="mt-2 w-full border border-[#CFC4B7] bg-white p-3 text-sm" placeholder="Character details, visual direction, generation prompt…"/>
+      <label className="mt-4 block text-[10px] font-bold uppercase tracking-wider text-[#765D4B]">Image file</label>
+      <input id="studio-asset-file" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="mt-2 block w-full text-xs file:mr-3 file:border-0 file:bg-black file:px-3 file:py-2 file:text-[10px] file:font-bold file:uppercase file:text-[#EAE4DB]" required/>
+      <p className="mt-2 text-[10px] leading-5 text-[#8A7A6B]">PNG, JPEG or WebP · maximum 15 MB. Private storage.</p>
+      <button disabled={uploading || !file || !projectId} className="mt-5 w-full bg-black px-5 py-3 text-[10px] font-bold uppercase tracking-[.15em] text-[#EAE4DB] disabled:opacity-50">{uploading ? "Saving asset…" : "Save to Asset Library"}</button>
+    </form>
+
+    <section>
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#CFC4B7] pb-4">
+        <div><p className="text-[9px] font-bold uppercase tracking-[.2em] text-[#765D4B]">Your stored files</p><h2 className="mt-2 text-3xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">THE COLLECTION</h2></div>
+        <select aria-label="Filter by project" className="border border-[#CFC4B7] bg-[#F5F0E9] p-2 text-xs" value={projectId} onChange={(e) => { setProjectId(e.target.value); void refresh(e.target.value); }}>
+          <option value="">All projects</option>
+          {projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}
+        </select>
+      </div>
+      {notice && <p className="mt-4 border-l-2 border-[#765D4B] pl-3 text-xs text-[#292522]">{notice}</p>}
+      {error && <p role="alert" className="mt-4 border-l-2 border-red-700 pl-3 text-xs text-red-800">{error}</p>}
+      {loading ? <p className="py-10 text-xs text-[#6B625A]">Loading assets…</p> : visibleAssets.length === 0 ? <div className="mt-5 border border-dashed border-[#B9AA9A] p-10 text-center"><p className="text-[10px] uppercase tracking-[.15em] text-[#765D4B]">No assets saved yet</p><p className="mt-2 text-xs text-[#6B625A]">Start with the official Mini Kar character reference.</p></div> :
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{visibleAssets.map((asset) => <article key={asset.id} className="overflow-hidden border border-[#CFC4B7] bg-[#F5F0E9]">
+          {asset.signed_url ? <a href={asset.signed_url} target="_blank" rel="noreferrer"><img src={asset.signed_url} alt={asset.character_name || asset.file_name} className="aspect-[4/5] w-full object-cover"/></a> : <div className="flex aspect-[4/5] items-center justify-center bg-[#E4DDD3] text-xs text-[#765D4B]">Preview unavailable</div>}
+          <div className="p-3"><p className="truncate text-sm font-semibold">{asset.character_name || asset.file_name}</p><p className="mt-1 text-[9px] uppercase tracking-wider text-[#765D4B]">{assetLabels[asset.asset_type] || asset.asset_type} · {asset.approval_status}</p>{asset.campaign && <p className="mt-1 truncate text-[10px] text-[#6B625A]">{asset.campaign}{asset.slide_number ? ` · Slide ${asset.slide_number}` : ""}</p>}</div>
+        </article>)}</div>}
+    </section>
+  </div>;
+}
