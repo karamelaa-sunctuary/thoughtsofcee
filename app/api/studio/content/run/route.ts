@@ -26,6 +26,20 @@ async function generate(a:{key:string;instruction:string;input:unknown;maxOut:nu
  if(settle.error)throw Error("Usage settlement failed; further generation stopped.");
  return {output:json(text),promptTokens:pi,outputTokens:po,costUsd:actual};
 }
+export async function GET(req:Request){
+ const f=await getFounderContext();if(!f)return NextResponse.json({error:"Verified founder identity required."},{status:401});
+ const taskId=new URL(req.url).searchParams.get("task_id");
+ if(taskId){
+  const result=await f.supabase.rpc("studio_content_review_get",{p_task_id:taskId});
+  if(result.error||!result.data)return NextResponse.json({error:"Review package not found."},{status:404});
+  return NextResponse.json({ok:true,...result.data});
+ }
+ const list=await f.supabase.rpc("studio_task_list",{p_status:"awaiting_founder"});
+ if(list.error||!Array.isArray(list.data)||!list.data.length)return NextResponse.json({ok:true,review:null});
+ const result=await f.supabase.rpc("studio_content_review_get",{p_task_id:list.data[0].id});
+ if(result.error||!result.data)return NextResponse.json({error:"Review package could not be loaded."},{status:503});
+ return NextResponse.json({ok:true,...result.data});
+}
 export async function POST(req:Request){
  const f=await getFounderContext();if(!f)return NextResponse.json({error:"Verified founder identity required."},{status:401});
  const key=process.env.GEMINI_API_KEY;if(!key)return NextResponse.json({error:"Gemini API is not configured."},{status:503});
