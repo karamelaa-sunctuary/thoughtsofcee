@@ -57,3 +57,12 @@ revoke all on function public.studio_agent_profile_list() from public, anon;
 revoke all on function public.studio_agent_profile_seed() from public, anon;
 grant execute on function public.studio_agent_profile_list() to authenticated;
 grant execute on function public.studio_agent_profile_seed() to authenticated;
+
+
+-- Enforce project ownership for task-to-project links.
+alter table public.projects add constraint projects_id_user_unique unique (id,user_id);
+alter table private.agent_tasks add constraint agent_tasks_project_same_owner_fk foreign key (project_id,user_id) references public.projects(id,user_id) on delete restrict;
+create index if not exists agent_tasks_project_owner_idx on private.agent_tasks(project_id,user_id);
+
+-- The registry seed uses a per-owner suffix in profile IDs to avoid cross-user collisions.
+-- Latest function definition is applied through the owner_scoped_agent_seeding_and_project_index migration.
