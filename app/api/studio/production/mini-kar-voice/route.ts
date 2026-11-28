@@ -27,6 +27,10 @@ export async function GET() {
   const apiKey = process.env.ELEVENLABS_API_KEY;
   if (!apiKey) return NextResponse.json({ error: "ElevenLabs API key is not configured." }, { status: 503 });
 
+  const { data: currentJob } = await founder.supabase
+    .from("studio_production_jobs").select("manifest").eq("id", JOB_ID).maybeSingle();
+  const selectedVoice = currentJob?.manifest?.mini_kar_voice || null;
+
   const url = new URL("https://api.elevenlabs.io/v2/voices");
   url.searchParams.set("category", "premade");
   url.searchParams.set("gender", "female");
@@ -62,7 +66,7 @@ export async function GET() {
         available_for_tiers: Array.isArray(voice.available_for_tiers) ? voice.available_for_tiers : [],
         category: voice.category || "premade",
       }));
-    return NextResponse.json({ ok: true, voices, count: voices.length, generated: false });
+    return NextResponse.json({ ok: true, voices, count: voices.length, selected_voice: selectedVoice, generated: false });
   } catch {
     return NextResponse.json({ error: "Could not connect to the ElevenLabs voice library." }, { status: 502 });
   }
