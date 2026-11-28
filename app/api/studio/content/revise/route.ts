@@ -118,7 +118,7 @@ export async function POST(request: Request) {
   const profiles = await founder.supabase.rpc("studio_agent_profile_list");
   if (profiles.error || !Array.isArray(profiles.data)) return NextResponse.json({ error: "Agent registry unavailable." }, { status: 503 });
   const scriptwriter = profiles.data.find((profile: Obj) => profile.id === agentId("story-scriptwriter", founder.userId));
-  const producer = profiles.data.find((profile: Obj) => profile.id === agentId("creative-producer", founder.userId));
+  const producerProfile = profiles.data.find((profile: Obj) => profile.id === agentId("creative-producer", founder.userId));
   const valid = (profile: Obj | undefined) => !!profile
     && profile.enabled === true && profile.execution_mode === "on_demand"
     && profile.provider === PROVIDER && profile.model === MODEL
@@ -126,7 +126,7 @@ export async function POST(request: Request) {
     && Array.isArray(profile.project_scope) && profile.project_scope.includes(projectId)
     && Array.isArray(profile.tool_allowlist) && profile.tool_allowlist.length === 0
     && Number((profile.execution_limits as Obj)?.max_cost_usd) === LIMIT;
-  if (!valid(scriptwriter) || !valid(producer)) return NextResponse.json({ error: "Content agents are not configured within the approved cap." }, { status: 409 });
+  if (!valid(scriptwriter) || !valid(producerProfile)) return NextResponse.json({ error: "Content agents are not configured within the approved cap." }, { status: 409 });
 
   const started = await founder.supabase.rpc("studio_content_revision_start", { p_task_id: taskId });
   if (started.error || started.data !== true) {
@@ -179,10 +179,10 @@ export async function POST(request: Request) {
 
     const producer = await generate({
       key, taskId, projectId, db: founder.supabase, maxOutput: 3000,
-      instruction: String(producer.system_instruction) + "\nReview this revised draft against the Founder notes and original creative brief. Return the complete Producer review as JSON. Flag unresolved issues honestly.",
+      instruction: String(producerProfile.system_instruction) + "\nReview this revised draft against the Founder notes and original creative brief. Return the complete Producer review as JSON. Flag unresolved issues honestly.",
       input: { original_brief: brief, founder_revision_notes: rationale, work_order: brain.output.producer_brief || brain.output, revised_script: story.output, previous_producer_review: previousPackage.creative_producer, context },
     });
-    await save(String(producer.id), nextRun(String(producer.id)), producer);
+    await save(String(producerProfile.id), nextRun(String(producerProfile.id)), producer);
 
     const totalCost = Number((brain.costUsd + story.costUsd + producer.costUsd).toFixed(6));
     const packageOutput = {
