@@ -4,8 +4,11 @@ import { useState } from "react";
 
 type Word = { text: string; start: number; end: number };
 type Slide = { slide_number: number; dialogue: string; on_image_text: string; artwork_url: string | null; artwork_name: string };
+type Character = { name: string; file_name: string; image_url: string };
+type Characters = { kar: Character | null; mini_kar: Character | null };
 type Props = {
   slides: Slide[];
+  characters: Characters;
   karAudioUrl: string;
   miniAudioUrl: string | null;
   karWords: Word[];
@@ -46,22 +49,28 @@ function drawCover(ctx: CanvasRenderingContext2D, image: HTMLImageElement, width
   ctx.drawImage(image, sx, sy, sw, sh, (width - dw) / 2, (height - dh) / 2, dw, dh);
 }
 
-export default function ProductionRenderer({ slides, karAudioUrl, miniAudioUrl, karWords, miniWords, onReady }: Props) {
+export default function ProductionRenderer({ slides, characters, karAudioUrl, miniAudioUrl, karWords, miniWords, onReady }: Props) {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
 
   async function render() {
     if (busy) return;
-    setBusy(true); setError(""); setProgress("Preparing approved artwork and voice tracks…");
+    setBusy(true); setError(""); setProgress("Preparing approved scene artwork, character portraits and voice tracks…");
     let audioContext: AudioContext | null = null;
     try {
       if (!slides.length || slides.some(slide => !slide.artwork_url)) throw new Error("All seven approved artworks must be available before rendering.");
+      if (!characters.kar?.image_url || !characters.mini_kar?.image_url) throw new Error("Both approved Kar and Mini Kar character references must be available before rendering.");
       if (!miniAudioUrl || !karAudioUrl || !karWords.length || !miniWords.length) throw new Error("Both private voice tracks and their word timings are required.");
       const images = await Promise.all(slides.map(slide => new Promise<HTMLImageElement>((resolve, reject) => {
         const image = new Image(); image.crossOrigin = "anonymous";
         image.onload = () => resolve(image); image.onerror = () => reject(new Error("An approved artwork could not be loaded."));
         image.src = slide.artwork_url!;
+      })));
+      const [karPortrait, miniPortrait] = await Promise.all([characters.kar, characters.mini_kar].map(character => new Promise<HTMLImageElement>((resolve, reject) => {
+        const image = new Image(); image.crossOrigin = "anonymous";
+        image.onload = () => resolve(image); image.onerror = () => reject(new Error(`${character?.name || "Character"} reference could not be loaded.`));
+        image.src = character!.image_url;
       })));
       const [karResponse, miniResponse] = await Promise.all([fetch(karAudioUrl), fetch(miniAudioUrl)]);
       if (!karResponse.ok || !miniResponse.ok) throw new Error("Private narration could not be fetched for assembly.");
@@ -77,7 +86,7 @@ export default function ProductionRenderer({ slides, karAudioUrl, miniAudioUrl, 
         if (segment && isMini) miniCursor = miniWords.findIndex((w, i) => i >= miniCursor && w.start === segment.start) + segment.words.length;
         if (segment && isKar) karCursor = karWords.findIndex((w, i) => i >= karCursor && w.start === segment.start) + segment.words.length;
         const duration = Math.max(2.8, segment ? segment.end - segment.start + 1.0 : 3.2);
-        const scene = { slide, image: images[index], segment, speaker: isMini ? "mini" : "kar", start: timeline, duration };
+        const scene = { slide, image: images[index], characterImage: isMini ? miniPortrait : karPortrait, segment, speaker: isMini ? "mini" : "kar", start: timeline, duration };
         timeline += duration + (index === slides.length - 1 ? 0 : 1.35);
         return scene;
       });
@@ -115,6 +124,16 @@ export default function ProductionRenderer({ slides, karAudioUrl, miniAudioUrl, 
         const local = Math.min(scene.duration, Math.max(0, elapsed - scene.start));
         const scale = 1.015 + Math.min(0.035, local / Math.max(1, scene.duration) * 0.035);
         drawCover(ctx!, scene.image, width, height, scale);
+        // Deliberate editorial character portrait panel: the speaking character is visible in every scene.
+        const portraitW = 430, portraitH = 560, portraitX = 560, portraitY = 650;
+        ctx!.save();
+        ctx!.shadowColor = "rgba(0,0,0,0.35)"; ctx!.shadowBlur = 34; ctx!.shadowOffsetY = 14;
+        ctx!.fillStyle = "#EAE4DB";
+        ctx!.beginPath(); ctx!.roundRect(portraitX - 8, portraitY - 8, portraitW + 16, portraitH + 16, 22); ctx!.fill();
+        ctx!.shadowColor = "transparent";
+        ctx!.beginPath(); ctx!.roundRect(portraitX, portraitY, portraitW, portraitH, 16); ctx!.clip();
+        drawCover(ctx!, scene.characterImage, portraitW, portraitH, 1);
+        ctx!.restore();
         const fade = Math.min(1, local / 0.35, (scene.duration - local) / 0.35);
         ctx!.fillStyle = "rgba(0,0,0,0.28)"; ctx!.fillRect(0, 0, width, height);
         ctx!.fillStyle = "rgba(0,0,0,0.48)"; ctx!.fillRect(72, 1420, 936, 390);
