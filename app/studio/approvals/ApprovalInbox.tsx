@@ -65,7 +65,19 @@ export default function ApprovalInbox() {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data?.error || "The decision could not be saved.");
-      setNotice(resource === "tasks" ? (decision === "approved" ? "Task approved and saved as a private website draft. It is not live." : `Task ${label(decision)}.`) : `${resource === "memory" ? "Memory" : "Instruction"} approved.`);
+      if (resource === "tasks" && decision === "changes_requested") {
+        const revision = await fetch("/api/studio/content/revise", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ task_id: item.id, rationale: revisionNotes[item.id]?.trim() || "Please revise the work and return an improved complete version for Founder review." }),
+        });
+        const revised = await revision.json().catch(() => ({}));
+        if (!revision.ok) throw new Error(revised.error || "The team recorded your notes, but could not complete the revision.");
+        setNotice("The team has revised the work and returned it for your review. The original task budget still applies.");
+        setPreview(null);
+      } else {
+        setNotice(resource === "tasks" ? (decision === "approved" ? "Task approved and saved as a private website draft. It is not live." : `Task ${label(decision)}.`) : `${resource === "memory" ? "Memory" : "Instruction"} approved.`);
+      }
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : "The decision could not be saved."); }
     finally { setBusy(null); }
