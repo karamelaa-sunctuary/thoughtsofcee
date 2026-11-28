@@ -55,7 +55,20 @@ export async function POST(request: Request, context: { params: Promise<{ resour
       if (error) return NextResponse.json({ error: "Task decision could not be completed. It may not be awaiting a founder decision." }, { status: 409 });
       if (typeof data !== "string") return NextResponse.json({ error: "Task decision was not recorded." }, { status: 503 });
 
-      return NextResponse.json({ ok: true, task_id: id, decision, decision_id: data });
+      let websiteUrl: string | null = null;
+      if (decision === "approved") {
+        const { data: published } = await founder.supabase
+          .from("website_content")
+          .select("slug")
+          .eq("task_id", id)
+          .eq("status", "published")
+          .maybeSingle();
+        if (!published?.slug) {
+          return NextResponse.json({ error: "Founder decision was saved, but website publication could not be verified." }, { status: 503 });
+        }
+        websiteUrl = "/stories/" + published.slug;
+      }
+      return NextResponse.json({ ok: true, task_id: id, decision, decision_id: data, website_url: websiteUrl });
     }
 
     return NextResponse.json({ error: "Unknown department resource." }, { status: 404 });
