@@ -11,6 +11,16 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
+export async function GET(_request: Request, context: { params: Promise<{ resource: string; id: string }> }) {
+  const founder = await getFounderContext();
+  if (!founder) return NextResponse.json({ error: "Verified founder identity required." }, { status: 401 });
+  const { resource, id } = await context.params;
+  if (resource !== "tasks" || !UUID.test(id)) return NextResponse.json({ error: "Review package not found." }, { status: 404 });
+  const { data, error } = await founder.supabase.rpc("studio_content_review_get", { p_task_id: id });
+  if (error || !data) return NextResponse.json({ error: "Review package not found for this task." }, { status: 404 });
+  return NextResponse.json({ ok: true, ...data });
+}
+
 export async function POST(request: Request, context: { params: Promise<{ resource: string; id: string }> }) {
   try {
     const founder = await getFounderContext();
