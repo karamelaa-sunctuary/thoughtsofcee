@@ -115,6 +115,7 @@ export async function POST(request: Request) {
   return NextResponse.json({
     ok: true,
     task_id: TASK_ID,
+    script_sha256: createHash("sha256").update(narration).digest("hex"),
     title: String(review.task.title || "Approved production"),
     voice: "Founder Voice",
     voice_id: voiceId,
