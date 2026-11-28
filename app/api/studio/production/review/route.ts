@@ -59,6 +59,17 @@ export async function GET() {
     ? review.data.package.scriptwriter.caption
     : null;
 
+  // Mini Kar has no assigned voice. Preserve her approved dialogue as a separate
+  // on-screen caption track instead of dropping it or pretending it is spoken.
+  const dialogueSlides = Array.isArray(job.manifest?.slides) ? job.manifest.slides : [];
+  const miniKarDialogue = dialogueSlides
+    .filter((slide: any) => typeof slide?.dialogue === "string" && /^\\s*Mini Kar\\s*:/i.test(slide.dialogue))
+    .map((slide: any) => ({
+      slide_number: Number(slide.slide_number || slide.number || 0),
+      text: String(slide.dialogue).replace(/^\\s*Mini Kar\\s*:\\s*/i, "").replace(/^['"]|['"]$/g, "").trim(),
+      on_image_text: typeof slide.on_image_text === "string" ? slide.on_image_text : null,
+    }));
+
   return NextResponse.json({
     ok: true,
     job_id: JOB_ID,
@@ -67,6 +78,7 @@ export async function GET() {
     duration_seconds: Math.max(0, ...((alignment.character_end_times_seconds || []).map((n: number) => Number(n) || 0))),
     words: alignedWords(alignment),
     script_caption: scriptCaption,
+    mini_kar_dialogue: miniKarDialogue,
     narration_scope: "Kar dialogue only; Mini Kar dialogue remains on-screen text and has no spoken audio track.",
     published: false,
     video_assembled: false,
