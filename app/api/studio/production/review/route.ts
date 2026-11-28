@@ -59,8 +59,6 @@ export async function GET() {
     ? review.data.package.scriptwriter.caption
     : null;
 
-  // Mini Kar has no assigned voice. Preserve her approved dialogue as a separate
-  // on-screen caption track instead of dropping it or pretending it is spoken.
   const dialogueSlides = Array.isArray(job.manifest?.slides) ? job.manifest.slides : [];
   const miniKarDialogue = dialogueSlides.flatMap((slide: any) => {
     const raw = typeof slide?.dialogue === "string" ? slide.dialogue.trim() : "";
@@ -74,6 +72,27 @@ export async function GET() {
     }] : [];
   });
 
+  const miniVoice = job.manifest?.mini_kar_voice;
+  let miniKarAudioUrl: string | null = null;
+  let miniKarWords: { text: string; start: number; end: number }[] = [];
+  let miniKarDuration = 0;
+  if (miniVoice?.status === "rendered_private" && miniVoice.audio_path && miniVoice.alignment_path) {
+    const [miniAudio, miniAlignmentFile] = await Promise.all([
+      storage.createSignedUrl(String(miniVoice.audio_path), 3600),
+      storage.download(String(miniVoice.alignment_path)),
+    ]);
+    if (!miniAudio.error && miniAudio.data?.signedUrl && !miniAlignmentFile.error && miniAlignmentFile.data) {
+      try {
+        const miniAlignment = JSON.parse(await miniAlignmentFile.data.text());
+        miniKarAudioUrl = miniAudio.data.signedUrl;
+        miniKarWords = alignedWords(miniAlignment);
+        miniKarDuration = Math.max(0, ...((miniAlignment.character_end_times_seconds || []).map((n: number) => Number(n) || 0)));
+      } catch {
+        miniKarAudioUrl = null;
+      }
+    }
+  }
+
   return NextResponse.json({
     ok: true,
     job_id: JOB_ID,
@@ -83,7 +102,13 @@ export async function GET() {
     words: alignedWords(alignment),
     script_caption: scriptCaption,
     mini_kar_dialogue: miniKarDialogue,
-    narration_scope: "Kar dialogue only; Mini Kar dialogue remains on-screen text and has no spoken audio track.",
+    mini_kar_voice: miniVoice ? { name: miniVoice.name, status: miniVoice.status, character_count: miniVoice.character_count || null } : null,
+    mini_kar_audio_url: miniKarAudioUrl,
+    mini_kar_words: miniKarWords,
+    mini_kar_duration_seconds: miniKarDuration,
+    narration_scope: miniVoice?.status === "rendered_private"
+      ? "Separate private narration tracks for Kar and Mini Kar, with independent word timing."
+      : "Kar dialogue is narrated; Mini Kar dialogue remains on-screen text until her separate voice is rendered.",
     published: false,
     video_assembled: false,
   });
