@@ -72,9 +72,28 @@ export async function POST(request: Request) {
       signal: AbortSignal.timeout(12000),
     });
     if (!response.ok) {
+      const providerBody = await response.json().catch(() => ({}));
+      const providerMessage = typeof providerBody?.detail?.message === "string"
+        ? providerBody.detail.message
+        : typeof providerBody?.detail === "string"
+          ? providerBody.detail
+          : typeof providerBody?.message === "string" ? providerBody.message : "";
+      const permissionDenied = response.status === 403;
+      const authFailed = response.status === 401;
+      console.error("[studio-production-preflight] ElevenLabs subscription check failed", {
+        status: response.status,
+        providerStatus: providerBody?.detail?.status || providerBody?.status || null,
+        providerCode: providerBody?.detail?.code || providerBody?.code || null,
+      });
       return NextResponse.json({
-        error: "The ElevenLabs account usage and plan could not be verified. Check the API key's User Read permission.",
+        error: permissionDenied
+          ? "ElevenLabs denied access to account usage. Enable User: Read on this API key, save it, and retry."
+          : authFailed
+            ? "ElevenLabs rejected the API key for the account-usage request. Confirm the Preview environment is using the intended key."
+            : "ElevenLabs account usage is temporarily unavailable. Retry later.",
         cost_status: "account_usage_unavailable",
+        provider_http_status: response.status,
+        provider_message: providerMessage || undefined,
       }, { status: 502 });
     }
     subscription = await response.json();
