@@ -29,6 +29,12 @@ export default function StudioVoicePage() {
   const [privateReview, setPrivateReview] = useState<any>(null);
   const [reviewError, setReviewError] = useState("");
   const [playbackTime, setPlaybackTime] = useState(0);
+  const [miniVoices, setMiniVoices] = useState<any[]>([]);
+  const [miniVoicesLoading, setMiniVoicesLoading] = useState(false);
+  const [miniVoicesError, setMiniVoicesError] = useState("");
+  const [selectedMiniVoice, setSelectedMiniVoice] = useState<any>(null);
+  const [savingMiniVoice, setSavingMiniVoice] = useState(false);
+  const [miniVoiceMessage, setMiniVoiceMessage] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -43,6 +49,44 @@ export default function StudioVoicePage() {
       });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    setMiniVoicesLoading(true);
+    fetch("/api/studio/production/mini-kar-voice", { cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Mini Kar voice library could not be loaded.");
+        if (!active) return;
+        setMiniVoices(Array.isArray(data.voices) ? data.voices : []);
+        setSelectedMiniVoice(data.selected_voice || null);
+      })
+      .catch((error) => {
+        if (active) setMiniVoicesError(error instanceof Error ? error.message : "Mini Kar voice library could not be loaded.");
+      })
+      .finally(() => { if (active) setMiniVoicesLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  async function chooseMiniVoice(voice: any) {
+    setSavingMiniVoice(true);
+    setMiniVoiceMessage("");
+    try {
+      const response = await fetch("/api/studio/production/mini-kar-voice", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ voice_id: voice.voice_id }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not save Mini Kar's voice.");
+      setSelectedMiniVoice({ ...data.selected, status: data.status });
+      setMiniVoiceMessage("Voice saved for Mini Kar. No narration has been generated.");
+    } catch (error) {
+      setMiniVoiceMessage(error instanceof Error ? error.message : "Could not save Mini Kar's voice.");
+    } finally {
+      setSavingMiniVoice(false);
+    }
+  }
 
   const visibleCaptionWords = (() => {
     const words = Array.isArray(privateReview?.words) ? privateReview.words : [];
@@ -240,6 +284,39 @@ export default function StudioVoicePage() {
             </div>
           ) : <p className="mt-4 text-xs text-[#9A3D2D]">Mini Kar dialogue was not found in the production manifest.</p>}
         </section>}
+        <section className="mt-5 border border-[#CFC4B7] bg-[#F5F0E9] p-6 sm:p-8">
+          <p className="text-[9px] font-bold uppercase tracking-[.18em] text-[#765D4B]">Character voice · Mini Kar</p>
+          <h2 className="mt-2 text-2xl font-semibold">Choose Mini Kar’s separate voice</h2>
+          <p className="mt-3 text-sm leading-6 text-[#514941]">Browse ElevenLabs’ premade young feminine English voices and listen to their existing samples. These previews are supplied by ElevenLabs; playing them does not create narration or consume your production character allowance.</p>
+          {selectedMiniVoice && <div className="mt-4 border border-[#8B9A79] bg-[#EEF0E8] p-4">
+            <p className="text-[9px] font-bold uppercase tracking-[.16em]">Currently selected · not rendered</p>
+            <p className="mt-1 text-lg font-semibold">{selectedMiniVoice.name}</p>
+            <p className="mt-1 text-xs text-[#514941]">Mini Kar has a separate voice ID saved. No audio has been generated with it.</p>
+          </div>}
+          {miniVoicesLoading && <p className="mt-4 text-sm">Loading available ElevenLabs voices…</p>}
+          {miniVoicesError && <p className="mt-4 text-sm text-[#9A3D2D]" role="alert">{miniVoicesError}</p>}
+          {!miniVoicesLoading && miniVoices.length === 0 && !miniVoicesError && <p className="mt-4 text-sm">No matching premade voices were returned by ElevenLabs.</p>}
+          <div className="mt-5 grid gap-4">
+            {miniVoices.map((voice: any) => (
+              <article key={voice.voice_id} className="border border-[#CFC4B7] bg-[#EAE4DB] p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="font-semibold">{voice.name}</h3>
+                    <p className="mt-1 text-xs text-[#514941]">{voice.description}</p>
+                    <p className="mt-2 text-[9px] uppercase tracking-[.12em] text-[#765D4B]">{[voice.accent, voice.age, voice.gender, voice.use_case].filter(Boolean).join(" · ")}</p>
+                  </div>
+                  {selectedMiniVoice?.voice_id === voice.voice_id && <span className="border border-[#8B9A79] px-2 py-1 text-[9px] font-bold uppercase tracking-wider">Selected</span>}
+                </div>
+                <audio controls preload="none" src={voice.preview_url} className="mt-3 w-full" />
+                <button onClick={() => chooseMiniVoice(voice)} disabled={savingMiniVoice || selectedMiniVoice?.voice_id === voice.voice_id} className="mt-3 border border-black px-4 py-3 text-[9px] font-bold uppercase tracking-[.14em] disabled:opacity-40">
+                  {savingMiniVoice ? "Saving…" : selectedMiniVoice?.voice_id === voice.voice_id ? "Currently selected" : "Select this voice for Mini Kar"}
+                </button>
+              </article>
+            ))}
+          </div>
+          {miniVoiceMessage && <p className="mt-4 text-sm" role="status">{miniVoiceMessage}</p>}
+          <p className="mt-4 text-[10px] leading-5 text-[#6B625A]">Selection only saves the voice ID to this existing private production manifest. It does not clone a voice, generate audio, start video assembly or publish.</p>
+        </section>
         <p className="mt-7 text-xs leading-6 text-[#6B625A]">Kar and Mini Kar voice profiles remain separate. The production preflight is read-only: it does not generate audio, reserve credits, save media, or publish anything.</p>
       </div>
     </main>
