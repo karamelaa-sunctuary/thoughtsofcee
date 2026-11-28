@@ -39,6 +39,7 @@ export default function StudioVoicePage() {
   const [miniPreflightLoading, setMiniPreflightLoading] = useState(false);
   const [miniRenderLoading, setMiniRenderLoading] = useState(false);
   const [miniRenderError, setMiniRenderError] = useState("");
+  const [miniPlaybackTime, setMiniPlaybackTime] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -142,6 +143,18 @@ export default function StudioVoicePage() {
       setSavingMiniVoice(false);
     }
   }
+
+  const visibleMiniCaptionWords = (() => {
+    const words = Array.isArray(privateReview?.mini_kar_words) ? privateReview.mini_kar_words : [];
+    let activeIndex = -1;
+    for (let i = 0; i < words.length; i++) {
+      if (Number(words[i].start) <= miniPlaybackTime) activeIndex = i;
+      else break;
+    }
+    if (activeIndex < 0) return [];
+    const chunkStart = Math.floor(activeIndex / 6) * 6;
+    return words.slice(chunkStart, activeIndex + 1);
+  })();
 
   const visibleCaptionWords = (() => {
     const words = Array.isArray(privateReview?.words) ? privateReview.words : [];
@@ -347,7 +360,12 @@ export default function StudioVoicePage() {
             <div className="mt-5 border border-[#8B9A79] bg-[#EEF0E8] p-4">
               <p className="text-[10px] font-bold uppercase tracking-[.16em]">Jessica’s audio · saved privately</p>
               <p className="mt-1 text-sm">{privateReview.mini_kar_voice.name} · {privateReview.mini_kar_voice.character_count} characters</p>
-              <audio controls src={privateReview.mini_kar_audio_url} className="mt-4 w-full" />
+              <audio controls src={privateReview.mini_kar_audio_url} onTimeUpdate={(event) => setMiniPlaybackTime(event.currentTarget.currentTime)} onSeeked={(event) => setMiniPlaybackTime(event.currentTarget.currentTime)} className="mt-4 w-full" />
+              <div className="mt-4 border border-[#CFC4B7] bg-[#EAE4DB] p-4">
+                <p className="text-[9px] font-bold uppercase tracking-[.18em] text-[#765D4B]">Synchronized typewriter captions · Mini Kar</p>
+                <p className="mt-3 min-h-14 text-lg leading-7" aria-live="polite">{visibleMiniCaptionWords.length ? visibleMiniCaptionWords.map((word: any) => word.text).join(" ") : "Press play to preview Jessica’s timed captions."}<span className="ml-1 inline-block h-5 w-px animate-pulse bg-black align-middle" /></p>
+                <p className="mt-2 text-[10px] text-[#765D4B]">Word timing comes from Jessica’s generated audio alignment.</p>
+              </div>
               <p className="mt-3 text-[10px] text-[#6B625A]">Video assembly has not started. Review both voice tracks before moving to the visual edit.</p>
             </div>
           ) : (
