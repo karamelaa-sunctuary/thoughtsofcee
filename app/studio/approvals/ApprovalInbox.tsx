@@ -15,6 +15,9 @@ export default function ApprovalInbox() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [preview, setPreview] = useState<{id:string; data:Record<string, any>} | null>(null);
+  const [revisionNotes, setRevisionNotes] = useState<Record<string,string>>({});
+  const [previewBusy, setPreviewBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -41,13 +44,24 @@ export default function ApprovalInbox() {
 
   useEffect(() => { void load(); }, [load]);
 
+  async function openPreview(item: Item) {
+    setPreviewBusy(item.id); setError("");
+    try {
+      const r = await fetch(`/api/studio/departments/tasks/${item.id}`, { cache: "no-store" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "The agent work preview could not be loaded.");
+      setPreview({ id: item.id, data: d });
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not load preview."); }
+    finally { setPreviewBusy(null); }
+  }
+
   async function act(resource: "memory" | "instructions" | "tasks", item: Item, decision?: string) {
     const key = resource + ":" + item.id;
     setBusy(key); setError(""); setNotice("");
     try {
       const response = await fetch(`/api/studio/departments/${resource}/${item.id}`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: resource === "tasks" ? JSON.stringify({ decision, rationale: "Founder decision recorded in the Studio approval inbox." }) : "{}",
+        body: resource === "tasks" ? JSON.stringify({ decision, rationale: decision === "changes_requested" ? (revisionNotes[item.id]?.trim() || "Please revise this work and return an updated version for Founder review.") : "Founder decision recorded in the Studio approval inbox." }) : "{}",
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data?.error || "The decision could not be saved.");
@@ -86,6 +100,7 @@ export default function ApprovalInbox() {
     </div>
     {notice && <p role="status" className="border border-[#9C8B78] bg-white p-3 text-sm">{notice}</p>}
     {error && <p role="alert" className="border border-[#B98B69] bg-white p-3 text-sm text-[#765D4B]">{error}</p>}
+    {preview && <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 p-3 sm:p-8" role="dialog" aria-modal="true" aria-label="Agent work preview"><div className="mx-auto max-w-4xl border border-[#CFC4B7] bg-[#EAE4DB] p-5 shadow-xl sm:p-8"><div className="flex items-start justify-between gap-4"><div><p className="text-[9px] font-bold uppercase tracking-[.2em] text-[#765D4B]">Founder review · full package</p><h2 className="mt-2 text-3xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">{String(preview.data.task?.title || "Agent work")}</h2></div><button onClick={() => setPreview(null)} className="border border-[#CFC4B7] px-3 py-2 text-xs">Close</button></div><div className="mt-6 space-y-5"><section><h3 className="text-xs font-bold uppercase tracking-wider text-[#765D4B]">Brain work order</h3><pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap border border-[#CFC4B7] bg-[#F5F0E9] p-4 text-xs leading-5">{JSON.stringify(preview.data.package?.brain_work_order || {}, null, 2)}</pre></section><section><h3 className="text-xs font-bold uppercase tracking-wider text-[#765D4B]">Script & carousel</h3><p className="mt-2 text-sm">{String(preview.data.package?.scriptwriter?.concept || "")}</p><div className="mt-3 grid gap-3 sm:grid-cols-2">{(Array.isArray(preview.data.package?.scriptwriter?.slides) ? preview.data.package.scriptwriter.slides : []).map((slide:any,i:number)=><article key={slide.number || i} className="border border-[#CFC4B7] bg-[#F5F0E9] p-4"><p className="text-[9px] font-bold uppercase tracking-wider text-[#765D4B]">Slide {slide.number || i+1}</p><p className="mt-3 text-lg leading-7">{String(slide.dialogue || "")}</p><p className="mt-3 border-l-2 border-[#765D4B] pl-3 text-xs font-semibold">{String(slide.on_image_text || "")}</p><p className="mt-3 text-xs leading-5 text-[#6B625A]">{String(slide.visual_beat || "")}</p></article>)}</div><div className="mt-3 border border-[#CFC4B7] bg-[#F5F0E9] p-4"><p className="text-[9px] font-bold uppercase tracking-wider text-[#765D4B]">Caption</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6">{String(preview.data.package?.scriptwriter?.caption || "")}</p></div></section><section><h3 className="text-xs font-bold uppercase tracking-wider text-[#765D4B]">Creative Producer review</h3><div className="mt-2 border border-[#CFC4B7] bg-[#F5F0E9] p-4 text-sm leading-6"><p>{String(preview.data.package?.creative_producer?.verdict || "")}</p><p className="mt-2">{String(preview.data.package?.creative_producer?.art_direction || "")}</p><pre className="mt-3 whitespace-pre-wrap text-xs">{JSON.stringify({asset_gaps:preview.data.package?.creative_producer?.asset_gaps,continuity_checks:preview.data.package?.creative_producer?.continuity_checks,revision_requests:preview.data.package?.creative_producer?.revision_requests},null,2)}</pre></div></section></div><div className="mt-6 flex justify-end"><button onClick={() => setPreview(null)} className="bg-black px-5 py-3 text-xs font-bold uppercase tracking-wider text-white">Back to decisions</button></div></div></div>}
     {loading ? <p className="py-8 text-sm text-[#765D4B]">Loading your approval queue…</p> : total === 0 ? <div className="border border-dashed border-[#B9AA9A] bg-[#F5F0E9] px-5 py-12 text-center"><Inbox className="mx-auto mb-3 text-[#765D4B]" size={26}/><p className="font-semibold">Nothing waiting for your approval.</p><p className="mt-2 text-xs text-[#6B625A]">New memory drafts, instructions and completed agent tasks will appear here.</p></div> : <>
       {tasks.length > 0 && <section className="space-y-3"><h3 className="flex items-center gap-2 text-sm font-bold"><Clock3 size={16}/> Work awaiting your decision ({tasks.length})</h3>{tasks.map(item => <Card key={item.id} item={item} kind="tasks"/>)}</section>}
       {memory.length > 0 && <section className="space-y-3"><h3 className="text-sm font-bold">Memory drafts ({memory.length})</h3><p className="text-xs text-[#6B625A]">Approving makes these records available to the Brain as trusted project knowledge.</p>{memory.map(item => <Card key={item.id} item={item} kind="memory"/>)}</section>}
