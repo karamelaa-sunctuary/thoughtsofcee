@@ -75,6 +75,58 @@ export async function POST(request: Request, context: { params: Promise<{ resour
         if (!savedDraft || savedDraft.status !== "draft") {
           return NextResponse.json({ error: "Founder decision was saved, but the website draft could not be verified." }, { status: 503 });
         }
+        // Approval automatically creates a private production handoff from the approved package.
+        const review = await founder.supabase.rpc("studio_content_review_get", { p_task_id: id });
+        if (review.error || !review.data?.task || !review.data?.package) {
+          return NextResponse.json({ error: "The script was approved, but its production brief could not be loaded." }, { status: 503 });
+        }
+        const projectId = String(review.data.task.project_id || "");
+        const script = review.data.package.scriptwriter || {};
+        const slides = Array.isArray(script.slides) ? script.slides : [];
+        const { data: assets, error: assetError } = await founder.supabase
+          .from("studio_assets")
+          .select("id,storage_path,file_name,asset_type,character_name,size_bytes")
+          .eq("project_id", projectId)
+          .eq("approval_status", "approved")
+          .in("asset_type", ["slide_artwork", "character_reference", "brand_asset"])
+          .order("created_at", { ascending: false })
+          .limit(100);
+        if (assetError) return NextResponse.json({ error: "The script was approved, but approved production assets could not be loaded." }, { status: 503 });
+        const artwork = (assets || []).filter((a: any) => a.asset_type === "slide_artwork" && a.size_bytes >= 150000);
+        const characters = (assets || []).filter((a: any) => a.asset_type === "character_reference");
+        const signed = async (a: any) => {
+          const result = await founder.supabase.storage.from("studio-assets").createSignedUrl(a.storage_path, 3600);
+          return result.data?.signedUrl || null;
+        };
+        const mappedSlides = await Promise.all(slides.map(async (slide: any, index: number) => {
+          const art = artwork[index % Math.max(artwork.length, 1)];
+          const characterRefs = await Promise.all(characters.map(async (a: any) => ({
+            asset_id: a.id, file_name: a.file_name, character_name: a.character_name, url: await signed(a),
+          })));
+          return {
+            slide_number: Number(slide.number || index + 1),
+            dialogue: String(slide.dialogue || ""),
+            on_image_text: String(slide.on_image_text || ""),
+            visual_beat: String(slide.visual_beat || ""),
+            artwork: art ? { asset_id: art.id, file_name: art.file_name, url: await signed(art) } : null,
+            character_references: characterRefs,
+            image_generation: "disabled_by_founder_budget",
+          };
+        }));
+        const manifest = {
+          task_id: id, project_id: projectId, title: String(review.data.task.title || "Approved story"),
+          approved_script: script, slides: mappedSlides,
+          voice: { provider: "elevenlabs", voice: "Founder Voice", status: "ready_for_bounded_render", automatic_render: false },
+          captions: { style: "typewriter", status: "timing_manifest_pending" },
+          image_generation_budget_usd: 0,
+          publication_status: "private",
+          asset_warnings: artwork.length < slides.length ? ["Not enough approved full-size slide artwork for every slide; unmatched slides need Founder review."] : [],
+        };
+        const jobStatus = artwork.length >= slides.length && slides.length > 0 ? "assets_mapped" : "needs_assets";
+        const { error: jobError } = await founder.supabase.from("studio_production_jobs").upsert({
+          user_id: founder.userId, task_id: id, project_id: projectId, status: jobStatus, manifest, updated_at: new Date().toISOString(),
+        }, { onConflict: "task_id" });
+        if (jobError) return NextResponse.json({ error: "The script was approved and saved, but the automatic production handoff could not be queued." }, { status: 503 });
         websiteStatus = "draft";
       }
       return NextResponse.json({
