@@ -32,13 +32,15 @@ export async function GET(req:Request){
  if(taskId){
   const result=await f.supabase.rpc("studio_content_review_get",{p_task_id:taskId});
   if(result.error||!result.data)return NextResponse.json({error:"Review package not found."},{status:404});
-  return NextResponse.json({ok:true,...result.data});
+  const { data: published } = await f.supabase.from("website_content").select("slug").eq("task_id",taskId).eq("status","published").maybeSingle();
+  return NextResponse.json({ok:true,...result.data,website_url:published?.slug?"/stories/"+published.slug:null});
  }
  const list=await f.supabase.rpc("studio_task_list",{p_status:"awaiting_founder"});
  if(list.error||!Array.isArray(list.data)||!list.data.length)return NextResponse.json({ok:true,review:null});
  const result=await f.supabase.rpc("studio_content_review_get",{p_task_id:list.data[0].id});
  if(result.error||!result.data)return NextResponse.json({error:"Review package could not be loaded."},{status:503});
- return NextResponse.json({ok:true,...result.data});
+ const { data: published } = await f.supabase.from("website_content").select("slug").eq("task_id",list.data[0].id).eq("status","published").maybeSingle();
+ return NextResponse.json({ok:true,...result.data,website_url:published?.slug?"/stories/"+published.slug:null});
 }
 export async function POST(req:Request){
  const f=await getFounderContext();if(!f)return NextResponse.json({error:"Verified founder identity required."},{status:401});
