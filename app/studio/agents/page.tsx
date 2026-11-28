@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import AgentRegistryPanel from "./AgentRegistryPanel";
 import { ArrowLeft, ArrowUpRight, BrainCircuit, BookOpen, HeartHandshake, Clapperboard, Compass, FileText, Globe, Image as ImageIcon, PenLine, Palette, Share2, Sparkles, ChartNoAxesCombined, ShieldCheck, Scale } from "lucide-react";
 
 function safeMatch(a: string, b: string) {
@@ -49,7 +50,8 @@ export default async function StudioAgentsPage() {
       <div className="mx-auto max-w-[1320px] px-5 py-12 sm:px-9">
         <p className="mb-5 text-[10px] font-bold uppercase tracking-[.25em] text-[#765D4B]">Your AI department</p>
         <h1 className="max-w-4xl text-[clamp(3.5rem,8vw,7rem)] leading-[.82] tracking-[-.05em] [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">THE TEAM<br/>BEHIND THE WORK.</h1>
-        <p className="mt-7 max-w-2xl text-sm leading-7 text-[#514941]">Your existing specialist agents, gathered in one place—with one central Brain to coordinate them. This is the team structure and workspace; connecting each agent's actual model, tools and permissions is the next integration step.</p>
+        <p className="mt-7 max-w-2xl text-sm leading-7 text-[#514941]">Your existing specialist agents, gathered in one place—with one central Brain to coordinate them. The directory below shows the specialist roles. The registry panel manages their real profiles and bounded permissions; execution stays disabled until the model and tool adapters are configured.</p>
+        <AgentRegistryPanel />
         <Link href="/studio/review-board" className="mt-7 mr-3 inline-flex items-center gap-2 border border-[#B9AA9A] px-5 py-3 text-[10px] font-bold uppercase tracking-[.16em]">Open Review Board <ArrowUpRight size={14}/></Link><Link href="/studio/planning" className="mt-7 inline-flex items-center gap-2 bg-black px-5 py-3 text-[10px] font-bold uppercase tracking-[.16em] text-[#EAE4DB]">Open the planning room <ArrowUpRight size={14}/></Link>
         <div className="mt-10 grid gap-px border border-[#CFC4B7] bg-[#CFC4B7] sm:grid-cols-2 xl:grid-cols-3">
           {[...agents, ...critics].map((agent) => {
