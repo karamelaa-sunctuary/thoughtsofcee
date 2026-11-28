@@ -33,6 +33,7 @@ export default function AssetLibrary() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [needsAuth, setNeedsAuth] = useState(false);
+  const [decisionBusy, setDecisionBusy] = useState<string | null>(null);
 
   const refresh = useCallback(async (selectedProject?: string) => {
     setLoading(true);
@@ -83,6 +84,26 @@ export default function AssetLibrary() {
 
   const visibleAssets = projectId ? assets.filter((asset) => asset.project_id === projectId) : assets;
 
+  async function decideAsset(asset: Asset, approval_status: "approved" | "rejected") {
+    setDecisionBusy(asset.id); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/studio/assets", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ asset_id: asset.id, approval_status }),
+      });
+      const data = await response.json();
+      if (response.status === 401) { setNeedsAuth(true); throw new Error("Founder verification is required to approve assets."); }
+      if (!response.ok) throw new Error(data.error || "The asset decision could not be saved.");
+      setAssets((current) => current.map((item) => item.id === asset.id ? { ...item, approval_status } : item));
+      setNotice(approval_status === "approved"
+        ? (asset.asset_type === "character_reference" ? asset.character_name + " is now an approved character reference." : asset.file_name + " is approved.")
+        : asset.file_name + " was rejected and will not be used for production.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "The asset decision could not be saved.");
+    } finally { setDecisionBusy(null); }
+  }
+
   return <div className="grid gap-8 lg:grid-cols-[360px_1fr]">
     <form onSubmit={uploadAsset} className="h-fit border border-[#CFC4B7] bg-[#F5F0E9] p-5">
       <p className="text-[9px] font-bold uppercase tracking-[.2em] text-[#765D4B]">Add to the library</p>
@@ -128,10 +149,10 @@ export default function AssetLibrary() {
       {needsAuth && <StudioSupabaseSignIn onSignedIn={() => { setNeedsAuth(false); setNotice("Founder account verified. Your private projects and assets are now loading."); void refresh(projectId); }} />}
       {notice && <p className="mt-4 border-l-2 border-[#765D4B] pl-3 text-xs text-[#292522]">{notice}</p>}
       {error && <p role="alert" className="mt-4 border-l-2 border-red-700 pl-3 text-xs text-red-800">{error}</p>}
-      {loading ? <p className="py-10 text-xs text-[#6B625A]">Loading assets…</p> : visibleAssets.length === 0 ? <div className="mt-5 border border-dashed border-[#B9AA9A] p-10 text-center"><p className="text-[10px] uppercase tracking-[.15em] text-[#765D4B]">No assets saved yet</p><p className="mt-2 text-xs text-[#6B625A]">Start with the official Mini Kar character reference.</p></div> :
+      <div className="mt-5 mb-3 border border-[#CFC4B7] bg-[#F5F0E9] p-4"><p className="text-[9px] font-bold uppercase tracking-[.2em] text-[#765D4B]">Founder approval queue</p><p className="mt-2 text-xs leading-5 text-[#514941]">Review each reference here. Only assets marked approved are eligible for character-consistent generation. Rejected and draft assets remain stored privately but are excluded from approved workflows.</p><p className="mt-2 text-[10px] text-[#765D4B]">{visibleAssets.filter((asset) => asset.approval_status === "draft").length} awaiting review · {visibleAssets.filter((asset) => asset.approval_status === "approved").length} approved · {visibleAssets.filter((asset) => asset.approval_status === "rejected").length} rejected</p></div>\n      {loading ? <p className="py-10 text-xs text-[#6B625A]">Loading assets…</p> : visibleAssets.length === 0 ? <div className="mt-5 border border-dashed border-[#B9AA9A] p-10 text-center"><p className="text-[10px] uppercase tracking-[.15em] text-[#765D4B]">No assets saved yet</p><p className="mt-2 text-xs text-[#6B625A]">Start with the official Mini Kar character reference.</p></div> :
         <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{visibleAssets.map((asset) => <article key={asset.id} className="overflow-hidden border border-[#CFC4B7] bg-[#F5F0E9]">
           {asset.signed_url ? <a href={asset.signed_url} target="_blank" rel="noreferrer"><img src={asset.signed_url} alt={asset.character_name || asset.file_name} className="aspect-[4/5] w-full object-cover"/></a> : <div className="flex aspect-[4/5] items-center justify-center bg-[#E4DDD3] text-xs text-[#765D4B]">Preview unavailable</div>}
-          <div className="p-3"><p className="truncate text-sm font-semibold">{asset.character_name || asset.file_name}</p><p className="mt-1 text-[9px] uppercase tracking-wider text-[#765D4B]">{assetLabels[asset.asset_type] || asset.asset_type} · {asset.approval_status}</p>{asset.campaign && <p className="mt-1 truncate text-[10px] text-[#6B625A]">{asset.campaign}{asset.slide_number ? ` · Slide ${asset.slide_number}` : ""}</p>}</div>
+          <div className="p-3"><p className="truncate text-sm font-semibold">{asset.character_name || asset.file_name}</p><p className="mt-1 text-[9px] uppercase tracking-wider text-[#765D4B]">{assetLabels[asset.asset_type] || asset.asset_type} · {asset.approval_status}</p>{asset.campaign && <p className="mt-1 truncate text-[10px] text-[#6B625A]">{asset.campaign}{asset.slide_number ? ` · Slide ${asset.slide_number}` : ""}</p>}{asset.approval_status === "approved" ? <p className="mt-3 border-l-2 border-[#765D4B] pl-2 text-[10px] text-[#514941]">Founder approved · eligible for approved workflows</p> : <div className="mt-3 flex gap-2"><button type="button" disabled={decisionBusy === asset.id} onClick={() => void decideAsset(asset,"approved")} className="flex-1 bg-black px-3 py-2 text-[9px] font-bold uppercase tracking-wider text-[#EAE4DB] disabled:opacity-50">{decisionBusy === asset.id ? "Saving…" : "Approve"}</button><button type="button" disabled={decisionBusy === asset.id} onClick={() => void decideAsset(asset,"rejected")} className="border border-[#9A7766] px-3 py-2 text-[9px] font-bold uppercase tracking-wider text-[#765D4B] disabled:opacity-50">Reject</button></div>}</div>
         </article>)}</div>}
     </section>
   </div>;
