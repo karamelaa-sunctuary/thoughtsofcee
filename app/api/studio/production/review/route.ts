@@ -41,6 +41,19 @@ export async function GET() {
   }
 
   const voice = job.manifest.voice;
+  const slides = Array.isArray(job.manifest?.slides) ? job.manifest.slides : [];
+  const slideCards = await Promise.all(slides.map(async (slide: any) => {
+    const assetId = String(slide?.artwork?.asset_id || "");
+    let artworkUrl: string | null = null;
+    if (assetId) {
+      const { data: asset } = await founder.supabase.from("studio_assets").select("storage_path").eq("id", assetId).maybeSingle();
+      if (asset?.storage_path) {
+        const { data } = await founder.supabase.storage.from("studio-assets").createSignedUrl(asset.storage_path, 3600);
+        artworkUrl = data?.signedUrl || null;
+      }
+    }
+    return { slide_number: Number(slide.slide_number || slide.number || 0), dialogue: String(slide.dialogue || ""), on_image_text: String(slide.on_image_text || ""), artwork_url: artworkUrl, artwork_name: String(slide?.artwork?.file_name || "") };
+  }));
   const storage = founder.supabase.storage.from("studio-production");
   const [audio, alignmentFile, review] = await Promise.all([
     storage.createSignedUrl(String(voice.audio_path), 3600),
@@ -96,6 +109,11 @@ export async function GET() {
   return NextResponse.json({
     ok: true,
     job_id: JOB_ID,
+    title: String(job.manifest?.title || "Private production"),
+    slides: slideCards,
+    aspect_ratio: "9:16",
+    video_url: typeof job.manifest?.video?.url === "string" ? job.manifest.video.url : null,
+    video_status: String(job.manifest?.video?.status || "not_assembled"),
     status: "rendered_private",
     audio_url: audio.data.signedUrl,
     duration_seconds: Math.max(0, ...((alignment.character_end_times_seconds || []).map((n: number) => Number(n) || 0))),
