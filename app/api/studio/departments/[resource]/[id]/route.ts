@@ -65,20 +65,26 @@ export async function POST(request: Request, context: { params: Promise<{ resour
       if (error) return NextResponse.json({ error: "Task decision could not be completed. It may not be awaiting a founder decision." }, { status: 409 });
       if (typeof data !== "string") return NextResponse.json({ error: "Task decision was not recorded." }, { status: 503 });
 
-      let websiteUrl: string | null = null;
+      let websiteStatus: string | null = null;
       if (decision === "approved") {
-        const { data: published } = await founder.supabase
+        const { data: savedDraft } = await founder.supabase
           .from("website_content")
-          .select("slug")
+          .select("id,status")
           .eq("task_id", id)
-          .eq("status", "published")
           .maybeSingle();
-        if (!published?.slug) {
-          return NextResponse.json({ error: "Founder decision was saved, but website publication could not be verified." }, { status: 503 });
+        if (!savedDraft || savedDraft.status !== "draft") {
+          return NextResponse.json({ error: "Founder decision was saved, but the website draft could not be verified." }, { status: 503 });
         }
-        websiteUrl = "/stories/" + published.slug;
+        websiteStatus = "draft";
       }
-      return NextResponse.json({ ok: true, task_id: id, decision, decision_id: data, website_url: websiteUrl });
+      return NextResponse.json({
+        ok: true,
+        task_id: id,
+        decision,
+        decision_id: data,
+        website_status: websiteStatus,
+        publication_status: decision === "approved" ? "not_published" : null,
+      });
     }
 
     return NextResponse.json({ error: "Unknown department resource." }, { status: 404 });
