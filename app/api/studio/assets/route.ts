@@ -109,3 +109,31 @@ export async function POST(request: Request) {
   const { data: signed } = await founder.supabase.storage.from(BUCKET).createSignedUrl(storagePath, 3600);
   return NextResponse.json({ ok: true, asset: { ...asset, signed_url: signed?.signedUrl ?? null } }, { status: 201 });
 }
+
+export async function PATCH(request: Request) {
+  const founder = await getFounderContext();
+  if (!founder) return NextResponse.json({ error: "Verified founder identity required." }, { status: 401 });
+
+  let body: { asset_id?: unknown; approval_status?: unknown };
+  try { body = await request.json(); }
+  catch { return NextResponse.json({ error: "A JSON decision is required." }, { status: 400 }); }
+
+  const assetId = typeof body.asset_id === "string" ? body.asset_id.trim() : "";
+  const approvalStatus = body.approval_status;
+  if (!assetId || !["approved", "rejected"].includes(String(approvalStatus))) {
+    return NextResponse.json({ error: "Choose an asset and a valid approval decision." }, { status: 400 });
+  }
+
+  const { data, error } = await founder.supabase
+    .from("studio_assets")
+    .update({ approval_status: approvalStatus })
+    .eq("id", assetId)
+    .eq("user_id", founder.userId)
+    .select("id,approval_status")
+    .maybeSingle();
+
+  if (error) return NextResponse.json({ error: "The asset decision could not be saved." }, { status: 503 });
+  if (!data) return NextResponse.json({ error: "Asset not found or not accessible to this Founder." }, { status: 404 });
+
+  return NextResponse.json({ ok: true, asset: data });
+}
