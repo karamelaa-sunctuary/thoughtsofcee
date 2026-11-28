@@ -40,6 +40,20 @@ export async function GET() {
     return NextResponse.json({ error: "Private narration is not available for review." }, { status: 404 });
   }
 
+  const { data: characterAssets } = await founder.supabase
+    .from("studio_assets")
+    .select("id,file_name,storage_path,character_name,approval_status")
+    .eq("project_id", job.project_id)
+    .eq("asset_type", "character_reference")
+    .eq("approval_status", "approved")
+    .in("character_name", ["Kar AI", "Mini Kar"]);
+  const characters = await Promise.all((characterAssets || []).map(async (asset: any) => {
+    const { data } = await founder.supabase.storage.from("studio-assets").createSignedUrl(asset.storage_path, 3600);
+    return { name: String(asset.character_name), file_name: String(asset.file_name), image_url: data?.signedUrl || null };
+  }));
+  const karCharacter = characters.find((character: any) => character.name === "Kar AI" && character.image_url) || null;
+  const miniKarCharacter = characters.find((character: any) => character.name === "Mini Kar" && character.image_url) || null;
+
   const voice = job.manifest.voice;
   const slides = Array.isArray(job.manifest?.slides) ? job.manifest.slides : [];
   const slideCards = await Promise.all(slides.map(async (slide: any) => {
@@ -118,6 +132,7 @@ export async function GET() {
     job_id: JOB_ID,
     title: String(job.manifest?.title || "Private production"),
     slides: slideCards,
+    characters: { kar: karCharacter, mini_kar: miniKarCharacter },
     aspect_ratio: "9:16",
     video_url: videoUrl,
     video_status: String(job.manifest?.video?.status || "not_assembled"),
