@@ -79,6 +79,7 @@ export default async function CreativeStudioPage() {
           <nav className="space-y-1 text-sm">
             <a href="#brand" className="flex items-center gap-3 px-3 py-3 text-[#514941] hover:bg-black/5"><BookOpen size={16} /> Brand library</a>
             <a href="/studio/assets" className="flex items-center gap-3 px-3 py-3 text-[#514941] hover:bg-black/5"><ImageIcon size={16} /> Asset library</a>
+            <a href="/studio/voice" className="flex items-center gap-3 px-3 py-3 text-[#514941] hover:bg-black/5"><Sparkles size={16} /> Founder voice</a>
             <a href="/studio/planning" className="flex items-center gap-3 px-3 py-3 text-[#514941] hover:bg-black/5"><Clock3 size={16} /> Planning room</a>
           </nav>
           <div className="mt-auto border-t border-[#CFC4B7] pt-5">
