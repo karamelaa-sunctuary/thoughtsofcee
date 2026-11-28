@@ -9,9 +9,9 @@ const agentId=(role:string,uid:string)=>role+"-"+uid.replace(/-/g,"").slice(0,12
 function json(text:string):O{const clean=text.trim().replace(/^\`\`\`(?:json)?\s*/i,"").replace(/\s*\`\`\`$/,"");const v=JSON.parse(clean);if(!v||typeof v!=="object"||Array.isArray(v))throw Error("Invalid structured model output.");return v as O;}
 async function generate(a:{key:string;instruction:string;input:unknown;maxOut:number;task:string;project:string;db:any}):Promise<R>{
  const base="https://generativelanguage.googleapis.com/v1beta/models/"+MODEL,serialized=JSON.stringify(a.input);
- const count=await fetch(base+":countTokens",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":a.key},body:JSON.stringify({systemInstruction:{parts:[{text:a.instruction}]},contents:[{role:"user",parts:[{text:serialized}]}]}),cache:"no-store",signal:AbortSignal.timeout(30000)});
+ const count=await fetch(base+":countTokens",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":a.key},body:JSON.stringify({generateContentRequest:{model:"models/"+MODEL,systemInstruction:{parts:[{text:a.instruction}]},contents:[{role:"user",parts:[{text:serialized}]}]}}),cache:"no-store",signal:AbortSignal.timeout(30000)});
  const cd=await count.json().catch(()=>null),input=Number(cd?.totalTokens);
- if(!count.ok)throw Error("Gemini token counting failed (HTTP "+count.status+"); generation was stopped.");
+ if(!count.ok){const detail=typeof cd?.error?.message==="string"?cd.error.message.slice(0,500):"No provider detail returned.";throw Error("Gemini token counting failed (HTTP "+count.status+"): "+detail+" Generation was stopped.");}
  if(!Number.isInteger(input)||input<1)throw Error("Gemini token counting returned no valid token total; generation was stopped.");
  if(input>MAX_INPUT)throw Error("This step contains "+input.toLocaleString()+" input tokens; the safe per-call limit is "+MAX_INPUT.toLocaleString()+". Shorten the brief or reduce saved project context.");
  const reserve=usd(input,a.maxOut),reserved=await a.db.rpc("studio_content_budget_reserve",{p_task_id:a.task,p_project_id:a.project,p_amount_usd:reserve,p_limit_usd:LIMIT});
