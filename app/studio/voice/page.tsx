@@ -23,6 +23,9 @@ export default function StudioVoicePage() {
   const [preflight, setPreflight] = useState<any>(null);
   const [preflightLoading, setPreflightLoading] = useState(false);
   const [preflightError, setPreflightError] = useState("");
+  const [rendering, setRendering] = useState(false);
+  const [renderError, setRenderError] = useState("");
+  const [renderResult, setRenderResult] = useState<any>(null);
 
   async function previewProductionCost() {
     setPreflightLoading(true);
@@ -42,6 +45,32 @@ export default function StudioVoicePage() {
       setPreflightError(error instanceof Error ? error.message : "Could not prepare the production cost preview.");
     } finally {
       setPreflightLoading(false);
+    }
+  }
+
+  async function approveAndRender() {
+    if (!preflight || preflight.estimated_incremental_usd == null || !preflight.covered_by_included_quota) return;
+    setRendering(true);
+    setRenderError("");
+    setRenderResult(null);
+    try {
+      const response = await fetch("/api/studio/production/voice-render", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          task_id: preflight.task_id,
+          approved: true,
+          approved_cost_usd: preflight.estimated_incremental_usd,
+          script_sha256: preflight.script_sha256,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Private voice rendering failed.");
+      setRenderResult(data);
+    } catch (error) {
+      setRenderError(error instanceof Error ? error.message : "Private voice rendering failed.");
+    } finally {
+      setRendering(false);
     }
   }
 
@@ -142,7 +171,18 @@ export default function StudioVoicePage() {
                 <div><p className="text-[10px] uppercase tracking-wider text-[#765D4B]">Estimated incremental cost</p><p className="mt-1 text-xl font-semibold">{preflight.estimated_incremental_usd == null ? "Not yet calculable" : "$" + preflight.estimated_incremental_usd.toFixed(4)}</p></div>
               </div>
               <p className="mt-4 text-xs leading-5 text-[#514941]">{preflight.price_note}</p>
-              <p className="mt-3 text-[10px] font-bold uppercase tracking-[.12em] text-[#765D4B]">Generation is disabled pending your cost review and approval.</p>
+              <p className="mt-3 text-[10px] font-bold uppercase tracking-[.12em] text-[#765D4B]">Nothing has been generated. Review the figures above before choosing to render.</p>
+              <button onClick={approveAndRender} disabled={rendering || preflight.estimated_incremental_usd == null || !preflight.covered_by_included_quota} className="mt-5 bg-black px-5 py-4 text-[10px] font-bold uppercase tracking-[.16em] text-[#EAE4DB] disabled:opacity-40">
+                {rendering ? "Rendering approved narration…" : "I approve this cost — render privately"}
+              </button>
+              {(!preflight.covered_by_included_quota || preflight.estimated_incremental_usd == null) && <p className="mt-3 text-xs text-[#9A3D2D]">Rendering remains locked until a valid USD rate is configured and included character quota is confirmed.</p>}
+              {renderError && <p className="mt-4 text-sm text-[#9A3D2D]" role="alert">{renderError}</p>}
+              {renderResult && <div className="mt-5 border border-[#8B9A79] bg-[#EEF0E8] p-4">
+                <p className="text-[10px] font-bold uppercase tracking-[.16em]">Private narration rendered</p>
+                <p className="mt-2 text-sm">{renderResult.character_count.toLocaleString()} characters used. Nothing was published and video assembly has not started.</p>
+                {renderResult.audio_url && <audio controls src={renderResult.audio_url} className="mt-4 w-full" />}
+                {renderResult.captions_url && <a href={renderResult.captions_url} target="_blank" rel="noreferrer" className="mt-3 inline-block text-xs underline">Review timed captions</a>}
+              </div>}
             </div>
           )}
         </section>
