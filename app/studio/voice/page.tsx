@@ -20,6 +20,30 @@ export default function StudioVoicePage() {
   const [script, setScript] = useState(SAMPLE);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [audioError, setAudioError] = useState("");
+  const [preflight, setPreflight] = useState<any>(null);
+  const [preflightLoading, setPreflightLoading] = useState(false);
+  const [preflightError, setPreflightError] = useState("");
+
+  async function previewProductionCost() {
+    setPreflightLoading(true);
+    setPreflight(null);
+    setPreflightError("");
+    try {
+      const response = await fetch("/api/studio/production/voice-preflight", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ task_id: "2ef3eab0-32fa-4e9a-8d1b-a113251e6689" }),
+        cache: "no-store",
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not prepare the production cost preview.");
+      setPreflight(data);
+    } catch (error) {
+      setPreflightError(error instanceof Error ? error.message : "Could not prepare the production cost preview.");
+    } finally {
+      setPreflightLoading(false);
+    }
+  }
 
   async function verifyConnection() {
     setLoading(true);
@@ -100,7 +124,29 @@ export default function StudioVoicePage() {
           {audioUrl && <div className="mt-5 border-t border-[#CFC4B7] pt-5"><p className="mb-3 text-[10px] font-bold uppercase tracking-[.15em] text-[#765D4B]">Your sample is ready</p><audio controls src={audioUrl} className="w-full" /></div>}
         </section>
 
-        <p className="mt-7 text-xs leading-6 text-[#6B625A]">Kar and Mini Kar voice profiles remain separate until you assign their voice IDs. No voice cloning or public publishing happens here.</p>
+        <section className="mt-5 border border-[#CFC4B7] bg-[#F5F0E9] p-6 sm:p-8">
+          <p className="text-[9px] font-bold uppercase tracking-[.18em] text-[#765D4B]">Approved production · cost preflight</p>
+          <h2 className="mt-2 text-2xl font-semibold">Prepare Founder Voice narration</h2>
+          <p className="mt-3 text-sm leading-6 text-[#514941]">Review the exact Kar narration length and your ElevenLabs account allowance before any paid generation. The hard ceiling is 5,000 characters. Mini Kar remains caption-only until a separate voice is assigned.</p>
+          <button onClick={previewProductionCost} disabled={preflightLoading} className="mt-5 border border-black px-5 py-4 text-[10px] font-bold uppercase tracking-[.16em] disabled:opacity-50">
+            {preflightLoading ? "Checking approved script and plan…" : "Preview production cost"}
+          </button>
+          {preflightError && <p className="mt-4 text-sm text-[#9A3D2D]" role="alert">{preflightError}</p>}
+          {preflight && (
+            <div className="mt-5 border border-[#CFC4B7] bg-[#EAE4DB] p-4" role="status">
+              <p className="text-[10px] font-bold uppercase tracking-[.16em]">Cost preview · no audio generated</p>
+              <div className="mt-4 grid grid-cols-2 gap-4 text-sm">
+                <div><p className="text-[10px] uppercase tracking-wider text-[#765D4B]">Kar narration</p><p className="mt-1 text-xl font-semibold">{preflight.character_count.toLocaleString()} / 5,000</p></div>
+                <div><p className="text-[10px] uppercase tracking-wider text-[#765D4B]">Included quota left</p><p className="mt-1 text-xl font-semibold">{preflight.subscription_characters_remaining == null ? "Unavailable" : preflight.subscription_characters_remaining.toLocaleString()}</p></div>
+                <div><p className="text-[10px] uppercase tracking-wider text-[#765D4B]">Account plan</p><p className="mt-1 font-semibold">{preflight.subscription_tier}</p></div>
+                <div><p className="text-[10px] uppercase tracking-wider text-[#765D4B]">Estimated incremental cost</p><p className="mt-1 text-xl font-semibold">{preflight.estimated_incremental_usd == null ? "Not yet calculable" : "$" + preflight.estimated_incremental_usd.toFixed(4)}</p></div>
+              </div>
+              <p className="mt-4 text-xs leading-5 text-[#514941]">{preflight.price_note}</p>
+              <p className="mt-3 text-[10px] font-bold uppercase tracking-[.12em] text-[#765D4B]">Generation is disabled pending your cost review and approval.</p>
+            </div>
+          )}
+        </section>
+        <p className="mt-7 text-xs leading-6 text-[#6B625A]">Kar and Mini Kar voice profiles remain separate. The production preflight is read-only: it does not generate audio, reserve credits, save media, or publish anything.</p>
       </div>
     </main>
   );
