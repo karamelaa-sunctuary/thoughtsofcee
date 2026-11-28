@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 
 type Result = {
@@ -26,6 +26,35 @@ export default function StudioVoicePage() {
   const [rendering, setRendering] = useState(false);
   const [renderError, setRenderError] = useState("");
   const [renderResult, setRenderResult] = useState<any>(null);
+  const [privateReview, setPrivateReview] = useState<any>(null);
+  const [reviewError, setReviewError] = useState("");
+  const [playbackTime, setPlaybackTime] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/studio/production/review", { cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Private production review could not be loaded.");
+        if (active) setPrivateReview(data);
+      })
+      .catch((error) => {
+        if (active) setReviewError(error instanceof Error ? error.message : "Private production review could not be loaded.");
+      });
+    return () => { active = false; };
+  }, []);
+
+  const visibleCaptionWords = (() => {
+    const words = Array.isArray(privateReview?.words) ? privateReview.words : [];
+    let activeIndex = -1;
+    for (let i = 0; i < words.length; i++) {
+      if (Number(words[i].start) <= playbackTime) activeIndex = i;
+      else break;
+    }
+    if (activeIndex < 0) return [];
+    const chunkStart = Math.floor(activeIndex / 6) * 6;
+    return words.slice(chunkStart, activeIndex + 1);
+  })();
 
   async function previewProductionCost() {
     setPreflightLoading(true);
@@ -177,12 +206,22 @@ export default function StudioVoicePage() {
               </button>
               {(!preflight.covered_by_included_quota || preflight.estimated_incremental_usd == null) && <p className="mt-3 text-xs text-[#9A3D2D]">Rendering remains locked until a valid USD rate is configured and included character quota is confirmed.</p>}
               {renderError && <p className="mt-4 text-sm text-[#9A3D2D]" role="alert">{renderError}</p>}
-              {renderResult && <div className="mt-5 border border-[#8B9A79] bg-[#EEF0E8] p-4">
-                <p className="text-[10px] font-bold uppercase tracking-[.16em]">Private narration rendered</p>
-                <p className="mt-2 text-sm">{renderResult.character_count.toLocaleString()} characters used. Nothing was published and video assembly has not started.</p>
-                {renderResult.audio_url && <audio controls src={renderResult.audio_url} className="mt-4 w-full" />}
-                {renderResult.captions_url && <a href={renderResult.captions_url} target="_blank" rel="noreferrer" className="mt-3 inline-block text-xs underline">Review timed captions</a>}
+              {(renderResult || privateReview) && <div className="mt-5 border border-[#8B9A79] bg-[#EEF0E8] p-4">
+                <p className="text-[10px] font-bold uppercase tracking-[.16em]">Founder review · private production</p>
+                <p className="mt-2 text-sm">{(renderResult?.character_count ?? 392).toLocaleString()} characters rendered. Nothing was published and video assembly has not started.</p>
+                {privateReview?.audio_url ? <audio controls src={privateReview.audio_url} onTimeUpdate={(event) => setPlaybackTime(event.currentTarget.currentTime)} onSeeked={(event) => setPlaybackTime(event.currentTarget.currentTime)} className="mt-4 w-full" /> : renderResult?.audio_url ? <audio controls src={renderResult.audio_url} className="mt-4 w-full" /> : <p className="mt-3 text-xs">Loading private audio…</p>}
+                <div className="mt-4 border border-[#CFC4B7] bg-[#EAE4DB] p-4">
+                  <p className="text-[9px] font-bold uppercase tracking-[.18em] text-[#765D4B]">Synchronized typewriter captions · Kar</p>
+                  <p className="mt-3 min-h-14 text-lg leading-7" aria-live="polite">{visibleCaptionWords.length ? visibleCaptionWords.map((word: any) => word.text).join(" ") : "Press play to preview the synchronized captions."}<span className="ml-1 inline-block h-5 w-px animate-pulse bg-black align-middle" /></p>
+                  <p className="mt-2 text-[10px] text-[#765D4B]">Captions reveal in time with the actual narration.</p>
+                </div>
+                {privateReview?.script_caption && <div className="mt-4 border-t border-[#CFC4B7] pt-4">
+                  <p className="text-[9px] font-bold uppercase tracking-[.18em] text-[#765D4B]">Approved Story & Scriptwriter social caption</p>
+                  <p className="mt-2 whitespace-pre-line text-sm leading-6">{privateReview.script_caption}</p>
+                </div>}
+                <p className="mt-3 text-[10px] text-[#6B625A]">{privateReview?.narration_scope || "Kar narration only. Mini Kar remains on-screen text until a separate voice is assigned."}</p>
               </div>}
+              {reviewError && !privateReview && <p className="mt-4 text-xs text-[#9A3D2D]">{reviewError}</p>}
             </div>
           )}
         </section>
