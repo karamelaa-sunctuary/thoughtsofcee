@@ -22,15 +22,10 @@ export function evaluateAgentPermission(input: {
  const deny = (reason: string, requiresFounderApproval = false): PolicyDecision => ({allowed:false,tier,requiresFounderApproval,reason});
  if (!profile.enabled || profile.execution_mode === "disabled") return deny("Agent is disabled; execution is not permitted.");
  if (profile.autonomy_tier !== "bounded") return deny("Unrecognised autonomy policy; fail closed.");
- if (tier === "red") return input.founderApproved
-  ? {allowed:true,tier,requiresFounderApproval:false,reason:"Explicit Founder approval supplied."}
-  : deny("Founder approval is required before this action can execute.",true);
+ if (tier === "red") return deny("Founder approval is required. This autonomous policy evaluator never authorises RED actions.",true);
  if (tier === "amber") {
-  const a = input.allowance;
-  if (!a || a.action !== action) return deny("A matching pre-approved allowance or action-specific Founder approval is required.",true);
-  if (input.requestedCostUsd !== undefined && (a.maxCostUsd === undefined || input.requestedCostUsd > a.maxCostUsd)) return deny("Requested cost exceeds approved allowance.");
-  if (input.requestedTokens !== undefined && (a.maxTokens === undefined || input.requestedTokens > a.maxTokens)) return deny("Requested tokens exceed approved allowance.");
-  if (input.requestedRunSeconds !== undefined && (a.maxRunSeconds === undefined || input.requestedRunSeconds > a.maxRunSeconds)) return deny("Requested duration exceeds approved allowance.");
+  const approvedActions = strings(object(profile.execution_limits).allowed_amber_actions);
+  if (!approvedActions.includes(action)) return deny("No server-configured pre-approved allowance exists for this AMBER action.",true);
  }
  if (input.capability && !strings(profile.capabilities).includes(input.capability)) return deny("Required capability is not registered.");
  if (input.tool && !strings(profile.tool_allowlist).includes(input.tool)) return deny("Tool is not in the server-approved allowlist.");
