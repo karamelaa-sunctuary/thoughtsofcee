@@ -1,150 +1,55 @@
-import { NextResponse } from "next/server";
-import { getFounderContext } from "@/lib/supabase/founder";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
-const BRAIN_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
-const SPECIALIST_MODEL = "gemini-3.1-flash-lite";
-const PROVIDER = "google";
-const PROJECTS: Record<string,string> = {
-  "d1f3b614-504e-4b77-8b0f-3635a0138712": "Thoughts of Cee",
-  "4dbf44af-bbc0-4595-b732-aaa79dc95d8c": "Karamelaa AI",
-};
-const MAX_BRIEF = 5000;
-const MAX_ASSETS = 8;
-
-type JsonObject = Record<string, unknown>;
-type ModelResult = { output: JsonObject; promptTokens: number|null; outputTokens: number|null };
-
-function parseObject(text: string): JsonObject {
-  const cleaned = text.trim().replace(/^\`\`\`(?:json)?\s*/i,"").replace(/\s*\`\`\`$/,"");
-  const parsed = JSON.parse(cleaned);
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Model returned invalid structured output.");
-  return parsed as JsonObject;
+import {NextResponse} from "next/server";
+import {getFounderContext} from "@/lib/supabase/founder";
+export const runtime="nodejs";export const dynamic="force-dynamic";
+const MODEL="gemini-3.1-flash-lite",PROVIDER="google",LIMIT=.05,IN_RATE=.25,OUT_RATE=1.5,MAX_INPUT=12000;
+const PROJECTS=["d1f3b614-504e-4b77-8b0f-3635a0138712","4dbf44af-bbc0-4595-b732-aaa79dc95d8c"];
+type O=Record<string,unknown>;type R={output:O;promptTokens:number;outputTokens:number;costUsd:number};
+const usd=(i:number,o:number)=>(i*IN_RATE+o*OUT_RATE)/1e6;
+const agentId=(role:string,uid:string)=>role+"-"+uid.replace(/-/g,"").slice(0,12);
+function json(text:string):O{const clean=text.trim().replace(/^\`\`\`(?:json)?\s*/i,"").replace(/\s*\`\`\`$/,"");const v=JSON.parse(clean);if(!v||typeof v!=="object"||Array.isArray(v))throw Error("Invalid structured model output.");return v as O;}
+async function generate(a:{key:string;instruction:string;input:unknown;maxOut:number;task:string;project:string;db:any}):Promise<R>{
+ const base="https://generativelanguage.googleapis.com/v1beta/models/"+MODEL,serialized=JSON.stringify(a.input);
+ const count=await fetch(base+":countTokens",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":a.key},body:JSON.stringify({systemInstruction:{parts:[{text:a.instruction}]},contents:[{role:"user",parts:[{text:serialized}]}]}),cache:"no-store",signal:AbortSignal.timeout(30000)});
+ const cd=await count.json().catch(()=>null),input=Number(cd?.totalTokens);
+ if(!count.ok||!Number.isInteger(input)||input<1||input>MAX_INPUT)throw Error("Token preflight failed or request is too large; generation was stopped.");
+ const reserve=usd(input,a.maxOut),reserved=await a.db.rpc("studio_content_budget_reserve",{p_task_id:a.task,p_project_id:a.project,p_amount_usd:reserve,p_limit_usd:LIMIT});
+ if(reserved.error||reserved.data!==true)throw Error("The remaining US$0.05 task budget cannot cover this call. No generation was started.");
+ const response=await fetch(base+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":a.key},body:JSON.stringify({systemInstruction:{parts:[{text:a.instruction}]},contents:[{role:"user",parts:[{text:serialized}]}],generationConfig:{temperature:.55,maxOutputTokens:a.maxOut,responseMimeType:"application/json"}}),cache:"no-store",signal:AbortSignal.timeout(90000)});
+ const data=await response.json().catch(()=>null);
+ if(!response.ok)throw Error("Gemini generation failed; reserved budget is held for this failed task.");
+ const text=Array.isArray(data?.candidates?.[0]?.content?.parts)?data.candidates[0].content.parts.map((p:{text?:string})=>p.text||"").join(""):"";
+ const pi=Number(data?.usageMetadata?.promptTokenCount),po=(Number(data?.usageMetadata?.candidatesTokenCount)||0)+(Number(data?.usageMetadata?.thoughtsTokenCount)||0);
+ if(!text.trim()||!Number.isInteger(pi)||pi<1)throw Error("Gemini response or usage metadata missing; reserved budget remains held.");
+ const actual=usd(pi,po),settle=await a.db.rpc("studio_content_budget_settle",{p_task_id:a.task,p_reserved_usd:reserve,p_actual_usd:actual});
+ if(settle.error)throw Error("Usage settlement failed; further generation stopped.");
+ return {output:json(text),promptTokens:pi,outputTokens:po,costUsd:actual};
 }
-
-async function callGemini(apiKey: string, model: string, instruction: string, input: unknown, maxOutputTokens: number): Promise<ModelResult> {
-  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-    method:"POST",
-    headers:{"Content-Type":"application/json","x-goog-api-key":apiKey},
-    body:JSON.stringify({
-      systemInstruction:{parts:[{text:instruction}]},
-      contents:[{role:"user",parts:[{text:JSON.stringify(input)}]}],
-      generationConfig:{temperature:0.55,maxOutputTokens,responseMimeType:"application/json"},
-    }),
-    cache:"no-store",
-    signal:AbortSignal.timeout(90000),
-  });
-  const data = await response.json().catch(()=>null);
-  if (!response.ok) {
-    const error = new Error(response.status===429 ? "Gemini quota or rate limit reached." : `Gemini request failed (${response.status}).`);
-    (error as Error & {status?:number}).status=response.status;
-    throw error;
-  }
-  const text = Array.isArray(data?.candidates?.[0]?.content?.parts)
-    ? data.candidates[0].content.parts.map((p:{text?:string})=>p.text||"").join("").trim() : "";
-  if (!text) throw new Error("Gemini returned no structured content.");
-  return {
-    output:parseObject(text),
-    promptTokens:Number.isInteger(data?.usageMetadata?.promptTokenCount)?data.usageMetadata.promptTokenCount:null,
-    outputTokens:Number.isInteger(data?.usageMetadata?.candidatesTokenCount)?data.usageMetadata.candidatesTokenCount:null,
-  };
-}
-
-function profileId(role: "story-scriptwriter"|"creative-producer", userId: string) {
-  return `${role}-${userId.replace(/-/g,"").slice(0,12)}`;
-}
-
-export async function POST(request: Request) {
-  const founder = await getFounderContext();
-  if (!founder) return NextResponse.json({error:"Verified founder identity required."},{status:401});
-  const apiKey=process.env.GEMINI_API_KEY;
-  if (!apiKey) return NextResponse.json({error:"Gemini API is not configured."},{status:503});
-
-  let body: JsonObject;
-  try { body=await request.json() as JsonObject; } catch { return NextResponse.json({error:"Invalid JSON request."},{status:400}); }
-  const projectId=typeof body.project_id==="string"?body.project_id:"";
-  const brief=typeof body.brief==="string"?body.brief.trim():"";
-  const title=typeof body.title==="string"?body.title.trim().slice(0,140):"Content production request";
-  const assetIds=Array.isArray(body.asset_ids)?body.asset_ids.filter((x):x is string=>typeof x==="string").slice(0,MAX_ASSETS):[];
-
-  if (!PROJECTS[projectId]) return NextResponse.json({error:"This pilot is limited to Thoughts of Cee and Karamelaa AI."},{status:400});
-  if (!brief || brief.length>MAX_BRIEF) return NextResponse.json({error:`Brief must contain 1–${MAX_BRIEF} characters.`},{status:400});
-
-  const {data:project,error:projectError}=await founder.supabase.from("projects").select("id,title").eq("id",projectId).maybeSingle();
-  if (projectError||!project) return NextResponse.json({error:"Project not found or not accessible."},{status:404});
-
-  const {data:profileData,error:profileError}=await founder.supabase.rpc("studio_agent_profile_list");
-  if (profileError||!Array.isArray(profileData)) return NextResponse.json({error:"Agent registry is unavailable."},{status:503});
-  const scriptProfile=profileData.find((p:JsonObject)=>p.id===profileId("story-scriptwriter",founder.userId));
-  const producerProfile=profileData.find((p:JsonObject)=>p.id===profileId("creative-producer",founder.userId));
-  const validProfile=(p:JsonObject|undefined,role:string)=>!!p&&p.enabled===true&&p.execution_mode==="on_demand"&&p.provider===PROVIDER&&p.model===SPECIALIST_MODEL&&p.autonomy_tier==="bounded"&&Array.isArray(p.project_scope)&&p.project_scope.includes(projectId)&&Array.isArray(p.tool_allowlist)&&p.tool_allowlist.length===0;
-  if (!validProfile(scriptProfile,"scriptwriter")||!validProfile(producerProfile,"producer")) {
-    return NextResponse.json({error:"The two content specialists are registered but not yet enabled for on-demand execution. No work was run."},{status:409});
-  }
-
-  const {data:assets,error:assetError}=assetIds.length
-    ? await founder.supabase.from("studio_assets").select("id,file_name,asset_type,character_name,campaign,slide_number,approval_status,mime_type,size_bytes,prompt").eq("project_id",projectId).in("id",assetIds)
-    : {data:[],error:null};
-  if (assetError) return NextResponse.json({error:"Asset references could not be loaded."},{status:503});
-  if (assetIds.length && (assets?.length||0)!==assetIds.length) return NextResponse.json({error:"One or more assets are not available in this project."},{status:400});
-
-  const {data:taskId,error:taskError}=await founder.supabase.rpc("studio_task_create",{
-    p_title:title||"Content production request",
-    p_objective:brief,
-    p_priority:"normal",
-    p_acceptance_criteria:["Brain creates a structured work order","Story & Scriptwriter returns concept, slides and caption","Creative Producer reviews and prepares production direction","Final package is saved for Founder review; nothing is published"],
-  });
-  if (taskError||typeof taskId!=="string") return NextResponse.json({error:"Could not create the production task."},{status:503});
-
-  const saveRun=async(agentId:string,runNumber:number,result:ModelResult)=>{
-    const {error}=await founder.supabase.rpc("studio_content_record_run",{
-      p_task_id:taskId,p_project_id:projectId,p_agent_id:agentId,p_run_number:runNumber,
-      p_provider:PROVIDER,p_model:SPECIALIST_MODEL,
-      p_status:"succeeded",p_output:result.output,p_error:null,
-      p_prompt_tokens:result.promptTokens,p_output_tokens:result.outputTokens,
-    });
-    if(error) throw new Error("The task output could not be saved to the audit trail.");
-  };
-
-  const failTask=async(errorText:string)=>{
-    await founder.supabase.rpc("studio_content_task_finish",{p_task_id:taskId,p_project_id:projectId,p_status:"failed",p_output:{error:errorText}});
-  };
-
-  try {
-    const contextResult=await founder.supabase.rpc("studio_memory_list",{p_status:"approved"});
-    const instructionResult=await founder.supabase.rpc("studio_instruction_list",{p_scope:"project"});
-    const sharedContext={
-      project:project.title,
-      approved_memory:Array.isArray(contextResult.data)?contextResult.data.filter((m:JsonObject)=>m.status==="approved").slice(0,15):[],
-      approved_instructions:Array.isArray(instructionResult.data)?instructionResult.data.filter((i:JsonObject)=>i.status==="approved"&&(i.scope_ref===projectId||i.scope==="global")).slice(0,10):[],
-      supplied_assets:assets||[],
-    };
-    const plan=await callGemini(apiKey,BRAIN_MODEL,
-      "You are The Brain, coordinator for a bounded-autonomy creative team. Convert the founder's brief into a concise work order for exactly two internal specialists: Story & Scriptwriter, then Creative Producer. Do not invent project facts. No external actions, publishing, spending, or image generation. Return JSON keys: task_title, objective, acceptance_criteria (array), scriptwriter_brief, producer_brief, founder_constraints.",
-      {brief,context:sharedContext},2500);
-
-    const script=await callGemini(apiKey,SPECIALIST_MODEL,
-      String(scriptProfile.system_instruction||"You are the Story & Scriptwriter. Produce an original, emotionally truthful creative package. Draft only; no external actions. Return JSON keys concept, emotional_arc, slides, caption, creative_notes, assumptions."),
-      {work_order:plan.output.scriptwriter_brief||plan.output,founder_brief:brief,project_context:sharedContext},6000);
-    await saveRun(String(scriptProfile.id),1,script);
-
-    const production=await callGemini(apiKey,SPECIALIST_MODEL,
-      String(producerProfile.system_instruction||"You are the Creative Producer. Review the script and provide production-ready art direction. Do not publish or generate images. Return JSON keys verdict, art_direction, slide_production_plan, asset_gaps, continuity_checks, revision_requests, founder_decisions."),
-      {work_order:plan.output.producer_brief||plan.output,script:script.output,project_context:sharedContext},6000);
-    await saveRun(String(producerProfile.id),2,production);
-
-    const packageOutput={task_id:taskId,project_id:projectId,brain_work_order:plan.output,scriptwriter:script.output,creative_producer:production.output,asset_refs:assets||[],publication_status:"not_published",founder_approval_required:true};
-    const {error:finishError}=await founder.supabase.rpc("studio_content_task_finish",{
-      p_task_id:taskId,p_project_id:projectId,p_status:"awaiting_founder",p_output:packageOutput,
-    });
-    if(finishError) throw new Error("The finished package could not be moved into Founder review.");
-    return NextResponse.json({ok:true,task_id:taskId,status:"awaiting_founder",model:{brain:BRAIN_MODEL,specialists:SPECIALIST_MODEL},package:packageOutput});
-  } catch(error) {
-    const message=error instanceof Error?error.message:"Content workflow failed.";
-    await failTask(message).catch(()=>undefined);
-    console.error("[studio-content] workflow failed",{taskId,message});
-    return NextResponse.json({error:message,task_id:taskId,status:"failed"},{status:502});
-  }
+export async function POST(req:Request){
+ const f=await getFounderContext();if(!f)return NextResponse.json({error:"Verified founder identity required."},{status:401});
+ const key=process.env.GEMINI_API_KEY;if(!key)return NextResponse.json({error:"Gemini API is not configured."},{status:503});
+ let b:O;try{b=await req.json() as O;}catch{return NextResponse.json({error:"Invalid JSON."},{status:400});}
+ const project=typeof b.project_id==="string"?b.project_id:"",brief=typeof b.brief==="string"?b.brief.trim():"",title=typeof b.title==="string"?b.title.slice(0,140):"Content task";
+ if(!PROJECTS.includes(project))return NextResponse.json({error:"Project not in pilot scope."},{status:400});
+ if(!brief||brief.length>5000)return NextResponse.json({error:"Brief must be 1–5,000 characters."},{status:400});
+ const pr=await f.supabase.from("projects").select("id,title").eq("id",project).maybeSingle();if(pr.error||!pr.data)return NextResponse.json({error:"Project unavailable."},{status:404});
+ const registry=await f.supabase.rpc("studio_agent_profile_list");if(registry.error||!Array.isArray(registry.data))return NextResponse.json({error:"Registry unavailable."},{status:503});
+ const s=registry.data.find((x:O)=>x.id===agentId("story-scriptwriter",f.userId)),p=registry.data.find((x:O)=>x.id===agentId("creative-producer",f.userId));
+ const valid=(x:O|undefined)=>!!x&&x.enabled===true&&x.execution_mode==="on_demand"&&x.provider===PROVIDER&&x.model===MODEL&&x.autonomy_tier==="bounded"&&Array.isArray(x.project_scope)&&x.project_scope.includes(project)&&Array.isArray(x.tool_allowlist)&&x.tool_allowlist.length===0&&Number((x.execution_limits as O)?.max_cost_usd)===LIMIT;
+ if(!valid(s)||!valid(p))return NextResponse.json({error:"Content agents are not configured for the approved cap."},{status:409});
+ const task=await f.supabase.rpc("studio_task_create",{p_title:title,p_objective:brief,p_priority:"normal",p_acceptance_criteria:["Brain work order","Script and caption","Producer review","Founder approval; no publishing"]});
+ if(task.error||typeof task.data!=="string")return NextResponse.json({error:"Task creation failed."},{status:503});
+ const taskId=task.data;
+ const save=async(id:string,n:number,r:R)=>{const x=await f.supabase.rpc("studio_content_record_run",{p_task_id:taskId,p_project_id:project,p_agent_id:id,p_run_number:n,p_provider:PROVIDER,p_model:MODEL,p_status:"succeeded",p_output:r.output,p_prompt_tokens:r.promptTokens,p_output_tokens:r.outputTokens,p_cost_usd:r.costUsd});if(x.error)throw Error("Could not save run audit.");};
+ const fail=async(message:string)=>f.supabase.rpc("studio_content_task_finish",{p_task_id:taskId,p_project_id:project,p_status:"failed",p_output:{error:message}});
+ try{
+  const [m,i]=await Promise.all([f.supabase.rpc("studio_memory_list",{p_status:"approved"}),f.supabase.rpc("studio_instruction_list",{p_scope:"project"})]);
+  const context={project:pr.data.title,memory:Array.isArray(m.data)?m.data.filter((x:O)=>x.status==="approved").slice(0,8):[],instructions:Array.isArray(i.data)?i.data.filter((x:O)=>x.status==="approved"&&(x.scope_ref===project||x.scope==="global")).slice(0,6):[]};
+  const brain=await generate({key,instruction:"You are The Brain. Create a bounded creative work order for Story & Scriptwriter followed by Creative Producer. No invented facts or external actions. JSON keys: objective, scriptwriter_brief, producer_brief, founder_constraints.",input:{brief,context},maxOut:2000,task:taskId,project,db:f.supabase});await save("brain",1,brain);
+  const story=await generate({key,instruction:String(s.system_instruction),input:{brief,work_order:brain.output.scriptwriter_brief||brain.output,context},maxOut:4500,task:taskId,project,db:f.supabase});await save(String(s.id),2,story);
+  const producer=await generate({key,instruction:String(p.system_instruction),input:{brief,work_order:brain.output.producer_brief||brain.output,script:story.output,context},maxOut:3000,task:taskId,project,db:f.supabase});await save(String(p.id),3,producer);
+  const total=Number((brain.costUsd+story.costUsd+producer.costUsd).toFixed(6));
+  const pack={task_id:taskId,project_id:project,brain_work_order:brain.output,scriptwriter:story.output,creative_producer:producer.output,publication_status:"not_published",founder_approval_required:true,budget:{limit_usd:LIMIT,actual_usd:total}};
+  const done=await f.supabase.rpc("studio_content_task_finish",{p_task_id:taskId,p_project_id:project,p_status:"awaiting_founder",p_output:pack});if(done.error)throw Error("Could not save Founder review package.");
+  return NextResponse.json({ok:true,task_id:taskId,status:"awaiting_founder",package:pack});
+ }catch(e){const message=e instanceof Error?e.message:"Workflow failed.";await fail(message);console.error("[content-team]",{taskId,message});return NextResponse.json({error:message,task_id:taskId,status:"failed"},{status:502});}
 }
