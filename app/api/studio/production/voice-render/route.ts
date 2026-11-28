@@ -74,10 +74,8 @@ export async function POST(request: Request) {
   const apiKey = process.env.ELEVENLABS_API_KEY;
   const voiceId = process.env.ELEVENLABS_FOUNDER_VOICE_ID;
   const rate = Number(process.env.ELEVENLABS_USD_PER_1000_CHARS);
+  const hasRate = Number.isFinite(rate) && rate >= 0;
   if (!apiKey || !voiceId) return NextResponse.json({ error: "ElevenLabs key or Founder Voice ID is not configured." }, { status: 503 });
-  if (!Number.isFinite(rate) || rate < 0) {
-    return NextResponse.json({ error: "USD pricing is not configured. No audio was generated." }, { status: 409 });
-  }
 
   const { data: review, error: reviewError } = await founder.supabase.rpc("studio_content_review_get", { p_task_id: TASK_ID });
   if (reviewError || !review?.task || !review?.package || review.task.status !== "approved") {
@@ -104,12 +102,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "The approved narration changed after the cost preview. Run the cost preview again." }, { status: 409 });
   }
 
-  const estimatedUsd = Number((characterCount / 1000 * rate).toFixed(4));
-  const approvedCost = Number(body?.approved_cost_usd);
-  if (!Number.isFinite(approvedCost) || approvedCost !== estimatedUsd) {
-    return NextResponse.json({ error: "The approved cost does not match the current server-side estimate. No audio was generated.", estimated_incremental_usd: estimatedUsd }, { status: 409 });
-  }
-
   const { data: job, error: jobError } = await founder.supabase
     .from("studio_production_jobs").select("id,project_id,manifest").eq("task_id", TASK_ID).single();
   if (jobError || !job) return NextResponse.json({ error: "The private production job could not be found." }, { status: 404 });
@@ -124,8 +116,14 @@ export async function POST(request: Request) {
   }
   const subscription = await subscriptionResponse.json();
   const remaining = Number(subscription.character_limit) - Number(subscription.character_count);
-  if (!Number.isFinite(remaining) || remaining < characterCount) {
+  const coveredByIncludedQuota = Number.isFinite(remaining) && remaining >= characterCount;
+  if (!coveredByIncludedQuota && (!Number.isFinite(remaining) || remaining < characterCount)) {
     return NextResponse.json({ error: "Insufficient included ElevenLabs character allowance. No audio was generated.", characters_required: characterCount, characters_remaining: Number.isFinite(remaining) ? Math.max(0, remaining) : null }, { status: 409 });
+  }
+  const estimatedUsd = coveredByIncludedQuota ? 0 : hasRate ? Number((characterCount / 1000 * rate).toFixed(4)) : null;
+  const approvedCost = Number(body?.approved_cost_usd);
+  if (estimatedUsd === null || !Number.isFinite(approvedCost) || approvedCost !== estimatedUsd) {
+    return NextResponse.json({ error: "The approved incremental cost does not match the current server-side estimate. No audio was generated.", estimated_incremental_usd: estimatedUsd }, { status: 409 });
   }
 
   let audioResponse: Response;
