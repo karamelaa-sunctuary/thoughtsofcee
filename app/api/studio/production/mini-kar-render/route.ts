@@ -13,10 +13,10 @@ const MODEL_ID = "eleven_multilingual_v2";
 function miniKarNarration(slides: any[]) {
   return slides.flatMap((slide) => {
     const raw = typeof slide?.dialogue === "string" ? slide.dialogue.trim() : "";
-    if (!/^Mini\\s+Kar\\s*:/i.test(raw)) return [];
-    const spoken = raw.replace(/^Mini\\s+Kar\\s*:\\s*/i, "").replace(/^['"]|['"]$/g, "").trim();
+    if (!/^Mini\s+Kar\s*:/i.test(raw)) return [];
+    const spoken = raw.replace(/^Mini\s+Kar\s*:\s*/i, "").replace(/^['"]|['"]$/g, "").trim();
     return spoken ? [spoken] : [];
-  }).join("\\n\\n");
+  }).join("\n\n");
 }
 
 function timestamp(seconds: number) {
@@ -34,7 +34,7 @@ function makeVtt(alignment: any) {
   const words: { text: string; start: number; end: number }[] = [];
   let text = "", start = 0, end = 0;
   chars.forEach((char, i) => {
-    if (/\\s/.test(char)) {
+    if (/\s/.test(char)) {
       if (text) words.push({ text, start, end });
       text = "";
       return;
@@ -51,7 +51,7 @@ function makeVtt(alignment: any) {
     cues.push(`${timestamp(group[0].start)} --> ${timestamp(group[group.length - 1].end)}`);
     cues.push(group.map(w => w.text).join(" "), "");
   }
-  return cues.join("\\n");
+  return cues.join("\n");
 }
 
 async function loadProduction(founder: any) {
