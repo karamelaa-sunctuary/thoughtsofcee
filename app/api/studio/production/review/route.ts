@@ -1,0 +1,74 @@
+import { NextResponse } from "next/server";
+import { getFounderContext } from "@/lib/supabase/founder";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const JOB_ID = "557f1bad-ccfe-4f0d-a764-6480b3218040";
+const TASK_ID = "2ef3eab0-32fa-4e9a-8d1b-a113251e6689";
+
+function alignedWords(alignment: any) {
+  const chars: string[] = Array.isArray(alignment?.characters) ? alignment.characters : [];
+  const starts: number[] = Array.isArray(alignment?.character_start_times_seconds) ? alignment.character_start_times_seconds : [];
+  const ends: number[] = Array.isArray(alignment?.character_end_times_seconds) ? alignment.character_end_times_seconds : [];
+  const words: { text: string; start: number; end: number }[] = [];
+  let text = "", start = 0, end = 0;
+  chars.forEach((char, i) => {
+    if (/\s/.test(char)) {
+      if (text) words.push({ text, start, end });
+      text = "";
+      return;
+    }
+    if (!text) start = Number(starts[i] || 0);
+    text += char;
+    end = Number(ends[i] || starts[i] || end);
+  });
+  if (text) words.push({ text, start, end });
+  return words;
+}
+
+export async function GET() {
+  const founder = await getFounderContext();
+  if (!founder) return NextResponse.json({ error: "Verified founder identity required." }, { status: 401 });
+
+  const { data: job, error } = await founder.supabase
+    .from("studio_production_jobs")
+    .select("id,project_id,manifest,status")
+    .eq("id", JOB_ID)
+    .single();
+  if (error || !job || job.manifest?.voice?.status !== "rendered_private") {
+    return NextResponse.json({ error: "Private narration is not available for review." }, { status: 404 });
+  }
+
+  const voice = job.manifest.voice;
+  const storage = founder.supabase.storage.from("studio-production");
+  const [audio, alignmentFile, review] = await Promise.all([
+    storage.createSignedUrl(String(voice.audio_path), 3600),
+    storage.download(String(voice.alignment_path)),
+    founder.supabase.rpc("studio_content_review_get", { p_task_id: TASK_ID }),
+  ]);
+  if (audio.error || !audio.data?.signedUrl || alignmentFile.error || !alignmentFile.data) {
+    return NextResponse.json({ error: "Private narration or timing data could not be loaded." }, { status: 503 });
+  }
+  let alignment: any;
+  try { alignment = JSON.parse(await alignmentFile.data.text()); } catch {
+    return NextResponse.json({ error: "Narration timing data is unreadable." }, { status: 503 });
+  }
+
+  const scriptCaption = typeof review.data?.package?.scriptwriter?.caption === "string"
+    ? review.data.package.scriptwriter.caption
+    : null;
+
+  return NextResponse.json({
+    ok: true,
+    job_id: JOB_ID,
+    status: "rendered_private",
+    audio_url: audio.data.signedUrl,
+    duration_seconds: Math.max(0, ...((alignment.character_end_times_seconds || []).map((n: number) => Number(n) || 0))),
+    words: alignedWords(alignment),
+    script_caption: scriptCaption,
+    narration_scope: "Kar dialogue only; Mini Kar dialogue remains on-screen text and has no spoken audio track.",
+    published: false,
+    video_assembled: false,
+  });
+}
