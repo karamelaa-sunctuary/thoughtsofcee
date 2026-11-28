@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createHash } from "node:crypto";
 import { getFounderContext } from "@/lib/supabase/founder";
 
 export const runtime = "nodejs";
@@ -57,6 +58,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       error: "The approved Kar narration exceeds the 5,000-character hard limit. No text was truncated and no audio was generated.",
       character_count: characterCount,
+    script_sha256: createHash("sha256").update(narration).digest("hex"),
       hard_limit: HARD_CHARACTER_LIMIT,
     }, { status: 422 });
   }
