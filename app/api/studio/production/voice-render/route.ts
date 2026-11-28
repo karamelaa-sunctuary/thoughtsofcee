@@ -192,8 +192,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Audio and captions are saved privately, but the production manifest could not be updated. Keep this job private and repair the manifest before continuing." }, { status: 503 });
   }
 
+  const { data: playback } = await storage.createSignedUrl(audioPath, 3600);
+  const { data: captionPlayback } = await storage.createSignedUrl(captionsPath, 3600);
+
   return NextResponse.json({
     ok: true, status: "rendered_private", character_count: characterCount,
+    audio_url: playback?.signedUrl || null, captions_url: captionPlayback?.signedUrl || null,
     hard_limit: HARD_CHARACTER_LIMIT, estimated_incremental_usd: estimatedUsd,
     audio_path: audioPath, captions_path: captionsPath,
     published: false, video_assembled: false,
