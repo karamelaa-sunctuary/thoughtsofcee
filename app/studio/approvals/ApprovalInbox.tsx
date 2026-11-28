@@ -65,7 +65,7 @@ export default function ApprovalInbox() {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data?.error || "The decision could not be saved.");
-      setNotice(resource === "tasks" ? `Task ${label(decision)}.` : `${resource === "memory" ? "Memory" : "Instruction"} approved.`);
+      setNotice(resource === "tasks" ? (decision === "approved" ? "Task approved and saved as a private website draft. It is not live." : `Task ${label(decision)}.`) : `${resource === "memory" ? "Memory" : "Instruction"} approved.`);
       await load();
     } catch (e) { setError(e instanceof Error ? e.message : "The decision could not be saved."); }
     finally { setBusy(null); }
