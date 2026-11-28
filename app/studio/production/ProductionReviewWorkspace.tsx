@@ -47,7 +47,7 @@ export default function ProductionReviewWorkspace() {
         <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {data.slides.map(slide => <article key={slide.slide_number} className="overflow-hidden border border-[#CFC4B7] bg-[#F5F0E9]">
             <div className="relative aspect-[9/16] bg-[#D8D0C6]">{slide.artwork_url ? <img src={slide.artwork_url} alt={slide.artwork_name || `Scene ${slide.slide_number}`} className="h-full w-full object-cover"/> : <div className="flex h-full items-center justify-center p-6 text-center text-xs text-[#6B625A]">Approved artwork unavailable</div>}<span className="absolute left-3 top-3 bg-black px-2 py-1 text-[10px] text-white">SCENE {String(slide.slide_number).padStart(2,"0")}</span></div>
-            <div className="p-4"><p className="mb-2 text-[9px] font-bold uppercase tracking-[.14em] text-[#765D4B]">{/^Mini\\s+Kar\\s*:/i.test(slide.dialogue) ? "MINI KAR SPEAKS" : "KAR SPEAKS"}</p><p className="text-xs font-semibold leading-5">{slide.dialogue}</p><p className="mt-3 border-t border-[#CFC4B7] pt-3 text-[11px] italic text-[#765D4B]">{slide.on_image_text}</p></div>
+            <div className="p-4"><p className="mb-2 text-[9px] font-bold uppercase tracking-[.14em] text-[#765D4B]">{/^Mini\s+Kar\s*:/i.test(slide.dialogue) ? "MINI KAR SPEAKS" : "KAR SPEAKS"}</p><p className="text-xs font-semibold leading-5">{slide.dialogue}</p><p className="mt-3 border-t border-[#CFC4B7] pt-3 text-[11px] italic text-[#765D4B]">{slide.on_image_text}</p></div>
           </article>)}
         </div>
         <section className="mt-10 border border-[#CFC4B7] bg-[#F5F0E9] p-5 sm:p-7">
