@@ -62,13 +62,17 @@ export async function GET() {
   // Mini Kar has no assigned voice. Preserve her approved dialogue as a separate
   // on-screen caption track instead of dropping it or pretending it is spoken.
   const dialogueSlides = Array.isArray(job.manifest?.slides) ? job.manifest.slides : [];
-  const miniKarDialogue = dialogueSlides
-    .filter((slide: any) => typeof slide?.dialogue === "string" && /^\\s*Mini Kar\\s*:/i.test(slide.dialogue))
-    .map((slide: any) => ({
+  const miniKarDialogue = dialogueSlides.flatMap((slide: any) => {
+    const raw = typeof slide?.dialogue === "string" ? slide.dialogue.trim() : "";
+    const normalized = raw.toLowerCase();
+    if (!normalized.startsWith("mini kar:")) return [];
+    const text = raw.slice("Mini Kar:".length).trim().replace(/^['"]|['"]$/g, "");
+    return text ? [{
       slide_number: Number(slide.slide_number || slide.number || 0),
-      text: String(slide.dialogue).replace(/^\\s*Mini Kar\\s*:\\s*/i, "").replace(/^['"]|['"]$/g, "").trim(),
+      text,
       on_image_text: typeof slide.on_image_text === "string" ? slide.on_image_text : null,
-    }));
+    }] : [];
+  });
 
   return NextResponse.json({
     ok: true,
