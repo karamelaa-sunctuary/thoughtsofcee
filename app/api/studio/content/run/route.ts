@@ -124,18 +124,16 @@ export async function POST(request: Request) {
     const plan=await callGemini(apiKey,BRAIN_MODEL,
       "You are The Brain, coordinator for a bounded-autonomy creative team. Convert the founder's brief into a concise work order for exactly two internal specialists: Story & Scriptwriter, then Creative Producer. Do not invent project facts. No external actions, publishing, spending, or image generation. Return JSON keys: task_title, objective, acceptance_criteria (array), scriptwriter_brief, producer_brief, founder_constraints.",
       {brief,context:sharedContext},2500);
-    const brainId="brain";
-    await saveRun(brainId,1,plan);
 
     const script=await callGemini(apiKey,SPECIALIST_MODEL,
       String(scriptProfile.system_instruction||"You are the Story & Scriptwriter. Produce an original, emotionally truthful creative package. Draft only; no external actions. Return JSON keys concept, emotional_arc, slides, caption, creative_notes, assumptions."),
       {work_order:plan.output.scriptwriter_brief||plan.output,founder_brief:brief,project_context:sharedContext},6000);
-    await saveRun(String(scriptProfile.id),2,script);
+    await saveRun(String(scriptProfile.id),1,script);
 
     const production=await callGemini(apiKey,SPECIALIST_MODEL,
       String(producerProfile.system_instruction||"You are the Creative Producer. Review the script and provide production-ready art direction. Do not publish or generate images. Return JSON keys verdict, art_direction, slide_production_plan, asset_gaps, continuity_checks, revision_requests, founder_decisions."),
       {work_order:plan.output.producer_brief||plan.output,script:script.output,project_context:sharedContext},6000);
-    await saveRun(String(producerProfile.id),3,production);
+    await saveRun(String(producerProfile.id),2,production);
 
     const packageOutput={task_id:taskId,project_id:projectId,brain_work_order:plan.output,scriptwriter:script.output,creative_producer:production.output,asset_refs:assets||[],publication_status:"not_published",founder_approval_required:true};
     const {error:finishError}=await founder.supabase.rpc("studio_content_task_finish",{
