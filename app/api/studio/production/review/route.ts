@@ -106,13 +106,20 @@ export async function GET() {
     }
   }
 
+  let videoUrl: string | null = null;
+  const videoPath = typeof job.manifest?.video?.storage_path === "string" ? job.manifest.video.storage_path : null;
+  if (videoPath && job.manifest?.video?.status === "rendered_private") {
+    const { data: videoSigned } = await storage.createSignedUrl(videoPath, 3600);
+    videoUrl = videoSigned?.signedUrl || null;
+  }
+
   return NextResponse.json({
     ok: true,
     job_id: JOB_ID,
     title: String(job.manifest?.title || "Private production"),
     slides: slideCards,
     aspect_ratio: "9:16",
-    video_url: typeof job.manifest?.video?.url === "string" ? job.manifest.video.url : null,
+    video_url: videoUrl,
     video_status: String(job.manifest?.video?.status || "not_assembled"),
     status: "rendered_private",
     audio_url: audio.data.signedUrl,
