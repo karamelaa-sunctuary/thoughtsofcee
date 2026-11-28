@@ -215,6 +215,22 @@ export default function StudioVoicePage() {
                   <p className="mt-3 min-h-14 text-lg leading-7" aria-live="polite">{visibleCaptionWords.length ? visibleCaptionWords.map((word: any) => word.text).join(" ") : "Press play to preview the synchronized captions."}<span className="ml-1 inline-block h-5 w-px animate-pulse bg-black align-middle" /></p>
                   <p className="mt-2 text-[10px] text-[#765D4B]">Captions reveal in time with the actual narration.</p>
                 </div>
+                <div className="mt-4 border border-[#CFC4B7] bg-[#F5F0E9] p-4">
+                  <p className="text-[9px] font-bold uppercase tracking-[.18em] text-[#765D4B]">Mini Kar · on-screen dialogue</p>
+                  <p className="mt-1 text-[10px] leading-5 text-[#6B625A]">Her approved lines appear as visual dialogue. They are not spoken because Mini Kar does not yet have a separate assigned voice.</p>
+                  {Array.isArray(privateReview?.mini_kar_dialogue) && privateReview.mini_kar_dialogue.length > 0 ? (
+                    <div className="mt-3 space-y-3">
+                      {privateReview.mini_kar_dialogue.map((line: any, index: number) => (
+                        <div key={line.slide_number || index} className="border-l-2 border-[#765D4B] bg-[#EAE4DB] p-3">
+                          <p className="text-[9px] font-bold uppercase tracking-[.14em] text-[#765D4B]">Mini Kar · slide {line.slide_number || index + 1}</p>
+                          <p className="mt-2 text-sm leading-6">{line.text}</p>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-3 text-xs text-[#9A3D2D]">Mini Kar dialogue was not found in the production manifest. The approved script handoff needs checking.</p>
+                  )}
+                </div>
                 {privateReview?.script_caption && <div className="mt-4 border-t border-[#CFC4B7] pt-4">
                   <p className="text-[9px] font-bold uppercase tracking-[.18em] text-[#765D4B]">Approved Story & Scriptwriter social caption</p>
                   <p className="mt-2 whitespace-pre-line text-sm leading-6">{privateReview.script_caption}</p>
