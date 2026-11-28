@@ -99,6 +99,7 @@ export default function ProductionRenderer({ slides, karAudioUrl, miniAudioUrl, 
         recorder.onstop = () => resolve(new Blob(chunks, { type: "video/webm" }));
       });
 
+      await audioContext.resume();
       const startAt = audioContext.currentTime + 0.5;
       for (const scene of scenes) {
         const buffer = scene.speaker === "mini" ? miniBuffer : karBuffer;
