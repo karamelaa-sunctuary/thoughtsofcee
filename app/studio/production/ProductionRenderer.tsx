@@ -4,7 +4,7 @@ import { useState } from "react";
 
 type Word = { text: string; start: number; end: number };
 type Slide = { slide_number: number; dialogue: string; on_image_text: string; artwork_url: string | null; artwork_name: string };
-type Character = { name: string; file_name: string; image_url: string };
+type Character = { name: string; file_name: string; image_url: string | null };
 type Characters = { kar: Character | null; mini_kar: Character | null };
 type Props = {
   slides: Slide[];
@@ -70,7 +70,7 @@ export default function ProductionRenderer({ slides, characters, karAudioUrl, mi
       const [karPortrait, miniPortrait] = await Promise.all([characters.kar, characters.mini_kar].map(character => new Promise<HTMLImageElement>((resolve, reject) => {
         const image = new Image(); image.crossOrigin = "anonymous";
         image.onload = () => resolve(image); image.onerror = () => reject(new Error(`${character?.name || "Character"} reference could not be loaded.`));
-        image.src = character!.image_url;
+        image.src = character!.image_url!;
       })));
       const [karResponse, miniResponse] = await Promise.all([fetch(karAudioUrl), fetch(miniAudioUrl)]);
       if (!karResponse.ok || !miniResponse.ok) throw new Error("Private narration could not be fetched for assembly.");
