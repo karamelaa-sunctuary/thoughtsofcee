@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import ProductionRenderer from "./ProductionRenderer";
 
 type Slide = { slide_number: number; dialogue: string; on_image_text: string; artwork_url: string | null; artwork_name: string };
-type Review = { ok: boolean; error?: string; title: string; slides: Slide[]; aspect_ratio: string; audio_url: string; mini_kar_audio_url: string | null; video_url: string | null; video_status: string; published: boolean };
+type Word = { text: string; start: number; end: number };
+type Review = { ok: boolean; error?: string; title: string; slides: Slide[]; aspect_ratio: string; audio_url: string; words: Word[]; mini_kar_audio_url: string | null; mini_kar_words: Word[]; video_url: string | null; video_status: string; published: boolean };
 
 export default function ProductionReviewWorkspace() {
   const [data, setData] = useState<Review | null>(null);
@@ -43,11 +45,18 @@ export default function ProductionReviewWorkspace() {
             <div className="p-4"><p className="text-xs font-semibold leading-5">{slide.dialogue}</p><p className="mt-3 border-t border-[#CFC4B7] pt-3 text-[11px] italic text-[#765D4B]">{slide.on_image_text}</p></div>
           </article>)}
         </div>
-        <section className="mt-10 border border-dashed border-[#9D8D7E] bg-[#F5F0E9] p-5 sm:p-7">
+        <section className="mt-10 border border-[#CFC4B7] bg-[#F5F0E9] p-5 sm:p-7">
           <p className="text-[9px] font-bold uppercase tracking-[.2em] text-[#765D4B]">Assembly status</p>
-          <h2 className="mt-2 text-2xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">VIDEO NOT ASSEMBLED YET.</h2>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-[#514941]">This workspace now brings the approved artwork and private voice tracks together for production review. The video-rendering engine is not connected yet, so there is no finished preview to approve. We will only enable Founder approval once an actual private video file exists.</p>
-          <div className="mt-5 flex flex-wrap gap-3"><button disabled className="cursor-not-allowed bg-[#CFC4B7] px-5 py-3 text-[10px] font-bold uppercase tracking-[.12em] text-[#6B625A]">Approve final video · locked</button><button disabled className="cursor-not-allowed border border-[#CFC4B7] px-5 py-3 text-[10px] font-bold uppercase tracking-[.12em] text-[#8A7A6B]">Request revision · awaiting preview</button></div>
+          {data.video_url ? <>
+            <h2 className="mt-2 text-2xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">PRIVATE VIDEO PREVIEW READY.</h2>
+            <video controls playsInline className="mt-5 mx-auto max-h-[75vh] w-auto max-w-full bg-black" src={data.video_url}/>
+            <p className="mt-3 text-xs text-[#514941]">Saved privately in the production vault. Not published. Founder review is the next step.</p>
+          </> : <>
+            <h2 className="mt-2 text-2xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">ASSEMBLE THE PRIVATE PREVIEW.</h2>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-[#514941]">The browser will combine the approved artwork with the existing Kar and Mini Kar voice tracks, use their word timings to place each scene, and save a private 9:16 WebM preview. No new voice generation, paid rendering service, or publishing.</p>
+            <ProductionRenderer slides={data.slides} karAudioUrl={data.audio_url} miniAudioUrl={data.mini_kar_audio_url} karWords={data.words || []} miniWords={data.mini_kar_words || []} onReady={(url) => setData(current => current ? { ...current, video_url: url, video_status: "rendered_private" } : current)} />
+          </>}
+          <div className="mt-5 flex flex-wrap gap-3"><button disabled className="cursor-not-allowed bg-[#CFC4B7] px-5 py-3 text-[10px] font-bold uppercase tracking-[.12em] text-[#6B625A]">Approve final video · locked</button><button disabled className="cursor-not-allowed border border-[#CFC4B7] px-5 py-3 text-[10px] font-bold uppercase tracking-[.12em] text-[#8A7A6B]">Request revision · awaiting review workflow</button></div>
         </section>
       </>}
     </div>
