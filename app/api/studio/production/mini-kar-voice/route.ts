@@ -53,7 +53,12 @@ export async function GET() {
     }
     const data = await response.json();
     const voices = (Array.isArray(data.voices) ? data.voices : [])
-      .filter((voice: any) => voice.voice_id && voice.voice_id !== FOUNDER_VOICE_ID && voice.preview_url)
+      .filter((voice: any) => {
+        const gender = String(voice.labels?.gender || "").toLowerCase();
+        const tiers = Array.isArray(voice.available_for_tiers) ? voice.available_for_tiers.map((tier: string) => tier.toLowerCase()) : [];
+        const availableToStarter = tiers.length === 0 || tiers.includes("starter") || tiers.includes("free");
+        return voice.voice_id && voice.voice_id !== FOUNDER_VOICE_ID && voice.preview_url && gender === "female" && availableToStarter;
+      })
       .map((voice: any) => ({
         voice_id: voice.voice_id,
         name: String(voice.name || "Unnamed voice"),
@@ -92,7 +97,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "That voice is unavailable as a premade ElevenLabs voice." }, { status: 422 });
   }
   const gender = String(voice.labels?.gender || "").toLowerCase();
-  if (gender && gender !== "female") {
+  if (gender !== "female") {
     return NextResponse.json({ error: "Mini Kar's selected voice must be from the female voice options." }, { status: 422 });
   }
 
