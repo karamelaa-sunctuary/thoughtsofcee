@@ -13,16 +13,14 @@ const AGENTS = [
 function diagnostic(error: unknown) { const e=error&&typeof error==="object"?error as Record<string,unknown>:{}; return {code:typeof e.code==="string"?e.code.slice(0,40):undefined,message:error instanceof Error?error.message.replace(/https?:\/\/\S+/g,"[url]").slice(0,160):"Unknown error"}; }
 export async function GET() {
  const founder=await getFounderContext(); if(!founder) return NextResponse.json({error:"Verified founder identity required."},{status:401});
- const {data,error}=await founder.supabase.schema("private").from("agent_profiles").select("id,display_name,role,constitution_version,capabilities,enabled,execution_mode,provider,model,tool_allowlist,project_scope,data_access,execution_limits,autonomy_tier,created_at,updated_at").eq("user_id",founder.userId).order("display_name");
- if(error){console.error("[agent-registry] list",diagnostic(error));return NextResponse.json({error:"Agent registry could not be loaded."},{status:503});}
- return NextResponse.json({ok:true,autonomyPolicy:"bounded",agents:data??[]});
+ const {data,error}=await founder.supabase.rpc("studio_agent_profile_list");
+ if(error){console.error("[agent-registry] list failed",diagnostic(error));return NextResponse.json({error:"Agent registry could not be loaded."},{status:503});}
+ return NextResponse.json({ok:true,autonomyPolicy:"bounded",agents:Array.isArray(data)?data:[]});
 }
 export async function POST() {
  const founder=await getFounderContext(); if(!founder) return NextResponse.json({error:"Verified founder identity required."},{status:401});
- const rows=AGENTS.map(a=>({...a,user_id:founder.userId,constitution_version:"bounded-v1",enabled:false,execution_mode:"disabled" as const,autonomy_tier:"bounded" as const,provider:null,model:null,tool_allowlist:[],project_scope:[],data_access:["public","internal"],execution_limits:{max_run_seconds:120,max_tokens:6000,max_cost_usd:0,max_retries:1,max_concurrency:1,max_delegation_depth:1}}));
- const {data,error}=await founder.supabase.schema("private").from("agent_profiles").upsert(rows,{onConflict:"id"}).select("id,display_name,role,enabled,execution_mode,autonomy_tier");
- if(error){console.error("[agent-registry] seed",diagnostic(error));return NextResponse.json({error:"Specialist profiles could not be initialised."},{status:503});}
- const audit=await founder.supabase.schema("private").from("department_events").insert({user_id:founder.userId,event_type:"agent_registry_seeded",actor_type:"founder",actor_id:founder.userId,entity_type:"agent_registry",entity_id:"bounded-v1",details:{agent_ids:AGENTS.map(a=>a.id),autonomy_policy:"bounded",execution_enabled:false}});
- if(audit.error) console.error("[agent-registry] audit insert failed",diagnostic(audit.error));
- return NextResponse.json({ok:true,autonomyPolicy:"bounded",seeded:data?.length??0,executionEnabled:false,message:"Profiles are registered but disabled until provider/model, approved tools, and execution adapters are configured.",agents:data??[]},{status:201});
+ const {data,error}=await founder.supabase.rpc("studio_agent_profile_seed");
+ if(error){console.error("[agent-registry] seed failed",diagnostic(error));return NextResponse.json({error:"Specialist profiles could not be initialised."},{status:503});}
+ const agents=Array.isArray(data)?data:[];
+ return NextResponse.json({ok:true,autonomyPolicy:"bounded",seeded:agents.length,executionEnabled:false,message:"Profiles are registered but disabled until provider/model, approved tools, and execution adapters are configured.",agents},{status:201});
 }
