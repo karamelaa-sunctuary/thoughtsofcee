@@ -56,7 +56,7 @@ export default async function StudioAgentsPage() {
         <div className="mt-10 grid gap-px border border-[#CFC4B7] bg-[#CFC4B7] sm:grid-cols-2 xl:grid-cols-3">
           {[...agents, ...critics].map((agent) => {
             const Icon = agent.icon;
-            return <article key={agent.name} className={`flex min-h-[270px] flex-col p-6 ${agent.featured ? "bg-[#292522] text-[#EAE4DB] sm:col-span-2 xl:col-span-3" : "bg-[#F5F0E9]"}`}>
+            return <article key={agent.name} className={`flex min-h-[270px] flex-col p-6 ${agent.featured ? "studio-dark-surface studio-panel bg-[#292522] text-[#EAE4DB] sm:col-span-2 xl:col-span-3" : "studio-card bg-[#F5F0E9]"}`}>
               <div className="flex items-center justify-between"><Icon size={22} strokeWidth={1.4}/><span className={`text-[8px] uppercase tracking-[.15em] ${agent.featured ? "text-[#D1B9A2]" : "text-[#765D4B]"}`}>{agent.status}</span></div>
               <p className={`mt-8 text-[9px] font-bold uppercase tracking-[.2em] ${agent.featured ? "text-[#D1B9A2]" : "text-[#765D4B]"}`}>{agent.role}</p>
               <h2 className="mt-2 text-3xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">{agent.name}</h2>
