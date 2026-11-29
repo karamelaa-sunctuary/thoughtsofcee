@@ -16,24 +16,46 @@ type Props = {
 type Segment = { start: number; end: number; words: Word[] };
 
 function tokens(value: string) {
-  return value.toLowerCase().match(/[a-z0-9’']+/g) || [];
+  return (value.toLowerCase().replace(/[’‘]/g, "'").match(/[a-z0-9]+(?:'[a-z0-9]+)?/g) || [])
+    .map(token => token.replace(/'/g, ""));
+}
+
+function editDistance(a: string[], b: string[]) {
+  let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i++) {
+    const current = [i];
+    for (let j = 1; j <= b.length; j++) {
+      current[j] = Math.min(
+        current[j - 1] + 1,
+        previous[j] + 1,
+        previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    }
+    previous = current;
+  }
+  return previous[b.length];
 }
 
 function findSegment(dialogue: string, words: Word[], cursor: number): Segment | null {
-  const expected = tokens(dialogue.replace(/^Mini\s+Kar\s*:\s*/i, "").replace(/^Kar\s*:\s*/i, ""));
+  const expected = tokens(dialogue.replace(/^Mini\\s+Kar\\s*:\\s*/i, "").replace(/^Kar\\s*:\\s*/i, ""));
   if (!expected.length) return null;
   const actual = words.map(word => tokens(word.text)[0] || "");
-  for (let start = cursor; start <= actual.length - expected.length; start++) {
-    let matched = true;
-    for (let i = 0; i < expected.length; i++) {
-      if (actual[start + i] !== expected[i]) { matched = false; break; }
+  let best: { start: number; end: number; score: number } | null = null;
+  const minLength = Math.max(1, expected.length - Math.max(2, Math.ceil(expected.length * 0.12)));
+  const maxLength = expected.length + Math.max(2, Math.ceil(expected.length * 0.12));
+  for (let start = cursor; start < actual.length; start++) {
+    for (let length = minLength; length <= maxLength && start + length <= actual.length; length++) {
+      const candidate = actual.slice(start, start + length);
+      const score = 1 - editDistance(expected, candidate) / Math.max(expected.length, candidate.length);
+      if (!best || score > best.score) best = { start, end: start + length, score };
+      if (score === 1) break;
     }
-    if (matched) {
-      const selected = words.slice(start, start + expected.length);
-      return { start: selected[0].start, end: selected[selected.length - 1].end, words: selected };
-    }
+    if (best?.score === 1) break;
   }
-  return null;
+  // A small transcript variation is safe to align; a substantially different script is not.
+  if (!best || best.score < 0.78) return null;
+  const selected = words.slice(best.start, best.end);
+  return { start: selected[0].start, end: selected[selected.length - 1].end, words: selected };
 }
 
 function drawCover(ctx: CanvasRenderingContext2D, image: HTMLImageElement, width: number, height: number, scale: number) {
@@ -81,7 +103,7 @@ export default function ProductionRenderer({ slides, karAudioUrl, miniAudioUrl, 
         timeline += duration + (index === slides.length - 1 ? 0 : 1.35);
         return scene;
       });
-      if (scenes.some(scene => !scene.segment)) throw new Error("The approved slide dialogue could not be matched to the word timings. No video was recorded.");
+      if (scenes.some(scene => !scene.segment)) { const failed = scenes.filter(scene => !scene.segment).map(scene => `Scene ${scene.slide.slide_number} (${scene.speaker})`).join(", "); throw new Error(`Voice timing could not be aligned for: ${failed}. Check that the approved dialogue matches the private voice tracks.`); }
 
       const width = 1080, height = 1920, fps = 30;
       const canvas = document.createElement("canvas"); canvas.width = width; canvas.height = height;
