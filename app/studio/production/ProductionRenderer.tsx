@@ -112,6 +112,24 @@ export default function ProductionRenderer({ slides, karAudioUrl, miniAudioUrl, 
       const ctx = canvas.getContext("2d"); if (!ctx) throw new Error("Canvas rendering is unavailable in this browser.");
       const canvasStream = canvas.captureStream(fps);
       const destination = audioContext.createMediaStreamDestination();
+      // Keep the two approved voices at a controlled, matched starting level.
+      // A shared compressor prevents peaks from clipping during dialogue.
+      const karGain = audioContext.createGain();
+      const miniGain = audioContext.createGain();
+      const masterGain = audioContext.createGain();
+      const limiter = audioContext.createDynamicsCompressor();
+      karGain.gain.value = 0.78;
+      miniGain.gain.value = 0.78;
+      masterGain.gain.value = 0.82;
+      limiter.threshold.value = -18;
+      limiter.knee.value = 12;
+      limiter.ratio.value = 4;
+      limiter.attack.value = 0.004;
+      limiter.release.value = 0.22;
+      karGain.connect(masterGain);
+      miniGain.connect(masterGain);
+      masterGain.connect(limiter);
+      limiter.connect(destination);
       const stream = new MediaStream([...canvasStream.getVideoTracks(), ...destination.stream.getAudioTracks()]);
       const mimeType = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(type => MediaRecorder.isTypeSupported(type));
       if (!mimeType) throw new Error("This browser does not support WebM video recording. Please use a current Chrome or Edge browser.");
@@ -129,13 +147,19 @@ export default function ProductionRenderer({ slides, karAudioUrl, miniAudioUrl, 
         const buffer = scene.speaker === "mini" ? miniBuffer : karBuffer;
         const source = audioContext.createBufferSource();
         source.buffer = buffer;
-        source.connect(destination);
+        source.connect(scene.speaker === "mini" ? miniGain : karGain);
         source.start(startAt + scene.start, scene.segment!.start, scene.segment!.end - scene.segment!.start + 0.04);
       }
 
       function frame(now: number) {
         const elapsed = Math.max(0, (now - startedAt) / 1000);
-        const scene = scenes.find(item => elapsed >= item.start && elapsed < item.start + item.duration) || scenes[scenes.length - 1];
+        // Hold the current scene through its transition gap. Do not fall back
+        // to the final scene during every gap (that repeated the closing artwork).
+        const scene = scenes.find((item, index) => {
+          const next = scenes[index + 1];
+          const visibleUntil = next ? next.start : item.start + item.duration;
+          return elapsed >= item.start && elapsed < visibleUntil;
+        }) || scenes[scenes.length - 1];
         const local = Math.min(scene.duration, Math.max(0, elapsed - scene.start));
         const scale = 1.015 + Math.min(0.035, local / Math.max(1, scene.duration) * 0.035);
         drawCover(ctx!, scene.image, width, height, scale);
@@ -213,6 +237,6 @@ export default function ProductionRenderer({ slides, karAudioUrl, miniAudioUrl, 
     </button>
     {progress && <p className="mt-3 text-xs text-[#514941]" role="status">{progress}</p>}
     {error && <p className="mt-3 text-sm text-red-800" role="alert">{error}</p>}
-    <p className="mt-3 text-[10px] leading-5 text-[#6B625A]">Founder hybrid cinematic/editorial format · 1080×1920 · 30 fps · private WebM preview · no paid generation</p>
+    <p className="mt-3 text-[10px] leading-5 text-[#6B625A]">Founder hybrid cinematic/editorial format · 1080×1920 · 30 fps · private WebM preview · matched voice gain + peak control · no paid generation</p>
   </div>;
 }
