@@ -78,8 +78,8 @@ export default function OurRoomChat() {
   return <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_250px]">
     <section className="studio-panel flex min-h-[68vh] flex-col bg-[#F5F0E9]">
       <div className="flex items-center justify-between gap-3 border-b border-[#CFC4B7] px-4 py-4 sm:px-6">
-        <div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#292522] text-[#EAE4DB]"><MessageCircle size={18}/></span><div><p className="text-sm font-semibold">A conversation with your Studio companion</p><p className="mt-0.5 text-[10px] text-[#765D4B]">No formal brief needed · Pick up whenever you like</p></div></div>
-        <button onClick={newConversation} disabled={busy} className="inline-flex items-center gap-2 rounded-lg border border-[#CFC4B7] px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em] text-[#514941] hover:bg-white disabled:opacity-40"><Plus size={13}/> New chat</button>
+        <div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#292522] text-[#EAE4DB]"><MessageCircle size={18}/></span><div><p className="text-sm font-semibold">A conversation with your Studio companion</p><p className="mt-0.5 text-[10px] font-medium text-black">No formal brief needed · Pick up whenever you like</p></div></div>
+        <button onClick={newConversation} disabled={busy} className="inline-flex items-center gap-2 rounded-lg border border-[#CFC4B7] px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em] text-black hover:bg-white disabled:opacity-40"><Plus size={13}/> New chat</button>
       </div>
       <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
         {messages.map((message, index) => <div key={message.createdAt + "-" + index} className={message.role === "user" ? "ml-auto max-w-[88%] rounded-2xl rounded-br-sm bg-[#292522] px-4 py-3 text-sm leading-6 text-[#F5F0E9]" : "mr-auto max-w-[94%] rounded-2xl rounded-bl-sm border border-[#D8CEC3] bg-white px-4 py-3 text-sm leading-6 text-[#292522]"}>
@@ -92,27 +92,18 @@ export default function OurRoomChat() {
       <div className="border-t border-[#CFC4B7] p-4 sm:p-5">
         {messages.length <= 1 && <div className="mb-4 flex flex-wrap gap-2">{starters.map(item=><button key={item.label} onClick={()=>void send(item.prompt)} disabled={busy} className="rounded-full border border-[#CFC4B7] bg-white px-3 py-2 text-[10px] text-[#514941] transition hover:border-[#765D4B]">{item.label}</button>)}</div>}
         <form onSubmit={e=>{e.preventDefault();void send();}} className="flex items-end gap-2 rounded-xl border border-[#CFC4B7] bg-white p-2 focus-within:border-[#765D4B]">
-          <textarea value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();void send();}}} rows={2} maxLength={4000} disabled={busy} placeholder="Just say what's on your mind…" className="min-h-[58px] flex-1 resize-y border-0 bg-transparent p-2 text-sm leading-6 outline-none placeholder:text-[#A49A90] disabled:opacity-50"/>
+          <textarea value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();void send();}}} rows={2} maxLength={4000} disabled={busy} placeholder="Just say what's on your mind…" className="min-h-[58px] flex-1 resize-y border-0 bg-transparent p-2 text-sm leading-6 outline-none placeholder:text-[#514941] disabled:opacity-50"/>
           <button type="submit" disabled={!canSend} aria-label="Send message" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#292522] text-[#EAE4DB] transition hover:bg-[#765D4B] disabled:opacity-30"><ArrowUp size={18}/></button>
         </form>
-        <p className="mt-2 px-1 text-[9px] text-[#8A7A6B]">Enter to send · Shift + Enter for a new line · Saved in this browser on this device. Each AI reply asks before using Gemini, which may incur separate API charges.</p>
+        <p className="mt-2 px-1 text-[9px] text-black">Enter to send · Shift + Enter for a new line · Saved in this browser on this device. Each AI reply asks before using Gemini, which may incur separate API charges.</p>
       </div>
     </section>
-    <aside className="space-y-3">
-      <div className="studio-card rounded-2xl bg-[#292522] p-5 text-[#EAE4DB]">
-        <Sparkles size={19} className="text-[#D1B9A2]"/>
-        <p className="mt-5 text-[9px] font-bold uppercase tracking-[.2em] text-[#D1B9A2]">No need to prepare</p>
-        <h2 className="mt-2 font-serif text-2xl italic leading-tight">Messy thoughts welcome.</h2>
-        <p className="mt-3 text-xs leading-6 text-[#E0D7CD]">Start with a voice note in words, a question, a screenshot or a tiny idea. We'll work out the shape together.</p>
-      </div>
-      <div className="studio-card rounded-2xl bg-[#F5F0E9] p-5">
-        <div className="flex items-center gap-2"><WandSparkles size={17} className="text-[#765D4B]"/><p className="text-[9px] font-bold uppercase tracking-[.16em]">When the minions are needed</p></div>
-        <p className="mt-3 text-xs leading-6 text-[#6B625A]">We'll turn the conversation into a clear task, choose the right specialist and show you what will happen before any task is run.</p>
-        <a href="/studio/content-team" className="mt-4 inline-flex text-[9px] font-bold uppercase tracking-[.13em] text-[#765D4B] underline underline-offset-4">Visit the workroom →</a>
-      </div>
-      <div className="studio-card rounded-2xl bg-[#F5F0E9] p-5">
-        <p className="text-[9px] font-bold uppercase tracking-[.16em] text-[#765D4B]">Your say always comes first</p>
-        <p className="mt-2 text-xs leading-6 text-[#6B625A]">No automatic spending, publishing, external messages or production changes from a chat.</p>
+    <aside className="studio-card h-fit rounded-xl border border-[#CFC4B7] bg-[#F5F0E9] p-5">
+      <div className="flex items-center gap-2 border-b border-[#CFC4B7] pb-4"><Sparkles size={18}/><p className="text-[10px] font-bold uppercase tracking-[.18em] text-black">HOW THIS ROOM WORKS</p></div>
+      <div className="space-y-5 py-5">
+        <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-black">01 · Start anywhere</p><p className="mt-2 text-xs leading-6 text-black">Bring an idea, question, screenshot or messy thought. No formal brief needed.</p></div>
+        <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-black">02 · Shape the next step</p><p className="mt-2 text-xs leading-6 text-black">We'll clarify the goal and decide whether a specialist or Content Team handoff is useful.</p><a href="/studio/content-team" className="mt-3 inline-flex text-[9px] font-bold uppercase tracking-[.13em] text-black underline underline-offset-4">Open Content Team →</a></div>
+        <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-black">03 · You stay in control</p><p className="mt-2 text-xs leading-6 text-black">No automatic spending, publishing, external messages or production changes. You approve each consequential step.</p></div>
       </div>
     </aside>
   </div>;
