@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 
 type Word = { text: string; start: number; end: number };
 type Slide = { slide_number: number; dialogue: string; on_image_text: string; artwork_url: string | null; artwork_name: string };
@@ -172,10 +173,21 @@ export default function ProductionRenderer({ slides, karAudioUrl, miniAudioUrl, 
       await audioContext.close(); audioContext = null;
       if (blob.size > 48 * 1024 * 1024) throw new Error("The preview exceeded the private storage limit. Reduce the render bitrate before retrying.");
       setProgress("Saving the private video to the production vault…");
-      const form = new FormData(); form.append("video", blob, "private-preview.webm");
-      const response = await fetch("/api/studio/production/video-upload", { method: "POST", body: form });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "The private video could not be saved.");
+      const initResponse = await fetch("/api/studio/production/video-upload", { method: "POST" });
+      const initText = await initResponse.text();
+      let init: any;
+      try { init = JSON.parse(initText); } catch { throw new Error(`Could not start private upload (HTTP ${initResponse.status}): ${initText.slice(0, 180)}`); }
+      if (!initResponse.ok || !init?.token || !init?.path) throw new Error(init.error || "A secure private upload link could not be created.");
+      setProgress("Uploading directly to private storage…");
+      const supabase = createClient();
+      const { error: uploadError } = await supabase.storage.from("studio-production").uploadToSignedUrl(init.path, init.token, blob, { contentType: "video/webm", upsert: true });
+      if (uploadError) throw new Error(`Private storage upload failed: ${uploadError.message}`);
+      setProgress("Confirming private video and saving the production record…");
+      const response = await fetch("/api/studio/production/video-upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ size_bytes: blob.size }) });
+      const responseText = await response.text();
+      let result: any;
+      try { result = JSON.parse(responseText); } catch { throw new Error(`Could not confirm private upload (HTTP ${response.status}): ${responseText.slice(0, 180)}`); }
+      if (!response.ok || !result?.video_url) throw new Error(result.error || "The private video could not be confirmed.");
       onReady(result.video_url);
       setProgress("Private preview saved. It has not been published.");
     } catch (cause) {
