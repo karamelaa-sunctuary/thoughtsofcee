@@ -2,7 +2,6 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ArrowUpRight, BookOpen, CheckCircle2, Clock3, FolderOpen, Image as ImageIcon, Layers3, ListTodo, Plus, Settings2, Sparkles, WandSparkles, MessageCircle } from "lucide-react";
-import StudioBrand from "./StudioBrand";
 
 async function endStudioSession() {
   "use server";
@@ -45,7 +44,7 @@ export default async function CreativeStudioPage() {
         <div className="my-8 h-px bg-[#CFC4B7]" />
         {navGroups.map(group => <div key={group.label} className="mb-7">
           <p className="mb-3 text-[9px] font-bold tracking-[.2em] text-[#927D6B]">{group.label}</p>
-          <nav className="space-y-1">{group.items.map(item => { const Icon = item.icon; const active = item.href === "/studio"; return <a key={item.href} href={item.href} className={`flex items-center gap-3 px-3 py-2.5 text-[12px] transition ${active ? "bg-[#292522] text-[#F5F0E9]" : "text-[#62584F] hover:bg-black/5 hover:text-black"}`}><Icon size={15} strokeWidth={1.6}/>{item.label}{active && <span className="ml-auto text-[9px]">●</span>}</a> })}</nav>
+          <nav className="space-y-1">{group.items.map(item => { const Icon = item.icon; const active = item.href === "/studio"; return <a key={item.href} href={item.href} className={`flex items-center gap-3 px-3 py-2.5 text-[12px] transition ${active ? "bg-[#292522]" : "text-[#62584F] hover:bg-black/5 hover:text-black"}`} style={active ? { color: "#F5F0E9" } : undefined}><Icon size={15} strokeWidth={1.6}/>{item.label}{active && <span className="ml-auto text-[9px]">●</span>}</a> })}</nav>
         </div>)}
         <div className="mt-auto border-t border-[#CFC4B7] pt-5">
           <a href="/studio/creative-guide" className="flex items-center gap-3 py-2 text-[11px] text-[#62584F]"><BookOpen size={15}/> Brand & creative guide</a>
@@ -57,7 +56,7 @@ export default async function CreativeStudioPage() {
 
       <section className="min-w-0 flex-1">
         <header className="flex items-center justify-between border-b border-[#CFC4B7] px-5 py-4 sm:px-9">
-          <div className="flex items-center gap-4"><StudioBrand compact /><span className="hidden h-8 w-px bg-[#CFC4B7] sm:block"/><p className="hidden font-serif text-sm italic text-[#76695E] sm:block">A little room to make something meaningful.</p></div>
+          <div className="flex items-center gap-4"><span className="text-[9px] font-bold uppercase tracking-[.2em] text-[#765D4B]">FOUNDER STUDIO</span><span className="hidden h-8 w-px bg-[#CFC4B7] sm:block"/><p className="hidden font-serif text-sm italic text-[#76695E] sm:block">A little room to make something meaningful.</p></div>
           <div className="flex items-center gap-3"><span className="hidden border border-[#CFC4B7] px-3 py-2 text-[9px] uppercase tracking-[.12em] text-[#765D4B] sm:inline">Private workspace</span><form action={endStudioSession}><button className="border border-[#CFC4B7] px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em] hover:border-black">Lock</button></form></div>
         </header>
 
@@ -66,7 +65,7 @@ export default async function CreativeStudioPage() {
             <div className="grid min-h-[360px] lg:grid-cols-[1.2fr_.8fr]">
               <div className="flex flex-col justify-between p-7 sm:p-10 lg:p-12">
                 <div><p className="text-[9px] font-bold uppercase tracking-[.24em] text-[#765D4B]">THE FOUNDER'S CREATIVE HOUSE</p><h1 className="mt-7 max-w-[760px] text-[clamp(3.8rem,8vw,7.8rem)] leading-[.78] tracking-[-.055em] [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">MAKE ROOM<br/>FOR THE<br/><span className="text-[#765D4B]">MEANINGFUL.</span></h1><p className="mt-7 max-w-lg font-serif text-[18px] italic leading-7 text-[#6B625A]">A home for the stories, images and little details that bring Thoughts of Cee to life.</p></div>
-                <div className="mt-8 flex flex-wrap items-center gap-3"><a href="/studio/our-room" className="inline-flex items-center gap-3 rounded-lg bg-[#765D4B] px-5 py-3.5 text-[10px] font-bold uppercase tracking-[.15em] text-[#F5F0E9] transition hover:bg-[#292522]">Come into Our Room <MessageCircle size={14}/></a><a href="/studio/brief" className="inline-flex items-center gap-3 bg-[#292522] px-5 py-3.5 text-[10px] font-bold uppercase tracking-[.15em] text-[#F5F0E9] transition hover:bg-[#765D4B]">Begin a new story <ArrowUpRight size={14}/></a><a href="/studio/projects" className="inline-flex items-center gap-2 border border-[#CFC4B7] px-5 py-3.5 text-[10px] font-bold uppercase tracking-[.15em] hover:border-black">Explore projects <ArrowUpRight size={13}/></a></div>
+                <div className="mt-8 flex flex-wrap items-center gap-3"><a href="/studio/our-room" className="inline-flex items-center gap-3 rounded-lg bg-[#765D4B] px-5 py-3.5 text-[10px] font-bold uppercase tracking-[.15em] text-[#F5F0E9] transition hover:bg-[#292522]">Come into Our Room <MessageCircle size={14}/></a><a href="/studio/brief" className="inline-flex items-center gap-3 bg-[#292522] px-5 py-3.5 text-[10px] font-bold uppercase tracking-[.15em] transition hover:bg-[#765D4B]" style={{ color: "#F5F0E9" }}>Begin a new story <ArrowUpRight size={14}/></a><a href="/studio/projects" className="inline-flex items-center gap-2 border border-[#CFC4B7] px-5 py-3.5 text-[10px] font-bold uppercase tracking-[.15em] hover:border-black">Explore projects <ArrowUpRight size={13}/></a></div>
               </div>
               <div className="relative hidden min-h-[360px] items-center justify-center overflow-hidden bg-[#D8C9B8] p-8 lg:flex">
                 <div className="absolute -right-16 -top-16 h-72 w-72 rounded-full border border-[#765D4B]/25"/><div className="absolute -bottom-24 -left-16 h-80 w-80 rounded-full border border-[#765D4B]/25"/>
