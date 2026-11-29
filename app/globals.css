@@ -714,3 +714,29 @@ nav {
 .studio-home a[class*="bg-black"] :where(span,svg) {
   color: #F5F0E9 !important;
 }
+
+
+/* Founder Studio typography and contrast reset requested by Founder. */
+[data-studio-theme] .italic,
+[data-studio-theme] em,
+[data-studio-theme] i:not([class*="lucide"]) { font-style: normal !important; }
+[data-studio-theme] :where(p,span,small,label,li,a,button) {
+  color: #000000;
+}
+[data-studio-theme] [class*="text-[#6B625A]"],
+[data-studio-theme] [class*="text-[#62584F]"],
+[data-studio-theme] [class*="text-[#514941]"],
+[data-studio-theme] [class*="text-[#765D4B]"],
+[data-studio-theme] [class*="text-[#8A7A6B]"],
+[data-studio-theme] [class*="text-[#927D6B]"],
+[data-studio-theme] [class*="text-[#75685D]"] {
+  color: #000000 !important;
+}
+[data-studio-theme] .studio-dark-surface,
+[data-studio-theme] .studio-dark-surface :where(h1,h2,h3,h4,h5,h6,p,a,span,label,li,dt,dd,strong,em,small,button) {
+  color: #EAE4DB !important;
+}
+[data-studio-theme] .studio-dark-surface .studio-muted-text { color: #D1B9A2 !important; }
+.studio-home .italic, .studio-our-room .italic { font-style: normal !important; }
+.studio-home :where(p,span,small,label,li,a,button) { color: #000000; }
+.studio-home .studio-dark-surface :where(p,span,small,label,li,a,button) { color:#EAE4DB !important; }
