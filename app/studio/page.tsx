@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ArrowUpRight, BookOpen, CheckCircle2, Clock3, FolderOpen, Image as ImageIcon, Layers3, ListTodo, Plus, Settings2, Sparkles, WandSparkles, MessageCircle } from "lucide-react";
+import StudioBrand from "./StudioBrand";
 
 async function endStudioSession() {
   "use server";
