@@ -131,14 +131,14 @@ export default function ProductionRenderer({ slides, karAudioUrl, miniAudioUrl, 
       masterGain.connect(limiter);
       limiter.connect(destination);
       const stream = new MediaStream([...canvasStream.getVideoTracks(), ...destination.stream.getAudioTracks()]);
-      const mimeType = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(type => MediaRecorder.isTypeSupported(type));
-      if (!mimeType) throw new Error("This browser does not support WebM video recording. Please use a current Chrome or Edge browser.");
+      const mimeType = ['video/mp4;codecs="avc1.640028,mp4a.40.2"', "video/mp4"].find(type => MediaRecorder.isTypeSupported(type));
+      if (!mimeType) throw new Error("This browser cannot record MP4/H.264 directly. Please use an up-to-date Chrome or Edge browser with MP4 recording support; no WebM file will be saved.");
       const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 5_000_000, audioBitsPerSecond: 160_000 });
       const chunks: BlobPart[] = [];
       recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
       const finished = new Promise<Blob>((resolve, reject) => {
         recorder.onerror = () => reject(new Error("Browser video recording failed."));
-        recorder.onstop = () => resolve(new Blob(chunks, { type: "video/webm" }));
+        recorder.onstop = () => resolve(new Blob(chunks, { type: recorder.mimeType || mimeType }));
       });
 
       await audioContext.resume();
@@ -199,13 +199,14 @@ export default function ProductionRenderer({ slides, karAudioUrl, miniAudioUrl, 
       const startedAt = performance.now();
       recorder.start(1000);
       requestAnimationFrame(frame);
-      setProgress("Rendering the 9:16 private preview in your browser… Keep this tab open.");
+      setProgress("Rendering the 9:16 private MP4 preview in your browser… Keep this tab open.");
       await new Promise(resolve => setTimeout(resolve, (timeline + 0.8) * 1000));
       recorder.stop();
       const blob = await finished;
       stream.getTracks().forEach(track => track.stop());
       await audioContext.close(); audioContext = null;
-      if (blob.size > 48 * 1024 * 1024) throw new Error("The preview exceeded the private storage limit. Reduce the render bitrate before retrying.");
+      if (!blob.type.toLowerCase().startsWith("video/mp4")) throw new Error(`The browser returned ${blob.type || "an unknown video format"} instead of MP4. The file was not uploaded.`);
+      if (blob.size > 48 * 1024 * 1024) throw new Error("The MP4 preview exceeded the 48 MB private storage limit. Reduce the render bitrate before retrying.");
       setProgress("Saving the private video to the production vault…");
       const initResponse = await fetch("/api/studio/production/video-upload", { method: "POST" });
       const initText = await initResponse.text();
@@ -214,16 +215,16 @@ export default function ProductionRenderer({ slides, karAudioUrl, miniAudioUrl, 
       if (!initResponse.ok || !init?.token || !init?.path) throw new Error(init.error || "A secure private upload link could not be created.");
       setProgress("Uploading directly to private storage…");
       const supabase = createClient();
-      const { error: uploadError } = await supabase.storage.from("studio-production").uploadToSignedUrl(init.path, init.token, blob, { contentType: "video/webm", upsert: true });
+      const { error: uploadError } = await supabase.storage.from("studio-production").uploadToSignedUrl(init.path, init.token, blob, { contentType: "video/mp4", upsert: true });
       if (uploadError) throw new Error(`Private storage upload failed: ${uploadError.message}`);
       setProgress("Confirming private video and saving the production record…");
-      const response = await fetch("/api/studio/production/video-upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ size_bytes: blob.size }) });
+      const response = await fetch("/api/studio/production/video-upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ size_bytes: blob.size, format: "mp4" }) });
       const responseText = await response.text();
       let result: any;
       try { result = JSON.parse(responseText); } catch { throw new Error(`Could not confirm private upload (HTTP ${response.status}): ${responseText.slice(0, 180)}`); }
       if (!response.ok || !result?.video_url) throw new Error(result.error || "The private video could not be confirmed.");
       onReady({ previewUrl: result.video_url, downloadUrl: result.video_download_url });
-      setProgress("Private preview saved. It has not been published.");
+      setProgress("Private MP4 preview saved. It has not been published.");
     } catch (cause) {
       if (audioContext) await audioContext.close().catch(() => {});
       setError(cause instanceof Error ? cause.message : "Video assembly failed.");
@@ -237,6 +238,6 @@ export default function ProductionRenderer({ slides, karAudioUrl, miniAudioUrl, 
     </button>
     {progress && <p className="mt-3 text-xs text-[#514941]" role="status">{progress}</p>}
     {error && <p className="mt-3 text-sm text-red-800" role="alert">{error}</p>}
-    <p className="mt-3 text-[10px] leading-5 text-[#6B625A]">Founder hybrid cinematic/editorial format · 1080×1920 · 30 fps · private WebM preview · matched voice gain + peak control · no paid generation</p>
+    <p className="mt-3 text-[10px] leading-5 text-[#6B625A]">Founder hybrid cinematic/editorial format · 1080×1920 · 30 fps · private MP4 (H.264/AAC) preview · matched voice gain + peak control · no paid generation</p>
   </div>;
 }
