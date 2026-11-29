@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import StudioBrand from "../StudioBrand";
 import { FOUNDER_CREATIVE_GUIDE, CREATIVE_FORMAT_PROFILES, THOUGHTS_OF_CEE_CONTENT_TAXONOMY } from "@/lib/studio/creative-format-guide";
 
 function safeMatch(a: string, b: string) {
@@ -18,9 +19,9 @@ export default async function FounderCreativeGuidePage() {
 
   const guide = FOUNDER_CREATIVE_GUIDE;
   return <main className="min-h-screen bg-[#EAE4DB] text-black">
-    <header className="flex items-center justify-between border-b border-[#CFC4B7] px-5 py-5 sm:px-9">
-      <Link href="/studio" className="text-[10px] font-bold uppercase tracking-[.16em] text-[#765D4B]">← Founder Studio</Link>
-      <span className="text-[9px] uppercase tracking-[.18em] text-[#765D4B]">Founder Creative Format Guide · v{guide.version}</span>
+    <header className="flex items-center justify-between border-b border-[#CFC4B7] px-5 py-4 sm:px-9">
+      <StudioBrand compact />
+      <div className="flex items-center gap-4"><span className="hidden text-[9px] uppercase tracking-[.18em] text-[#765D4B] sm:inline">Founder Creative Format Guide · v{guide.version}</span><Link href="/studio" className="text-[10px] font-bold uppercase tracking-[.16em] text-[#765D4B]">← Studio</Link></div>
     </header>
     <div className="mx-auto max-w-6xl px-5 py-10 sm:px-9">
       <p className="text-[10px] font-bold uppercase tracking-[.22em] text-[#765D4B]">Your permanent creative rules</p>
