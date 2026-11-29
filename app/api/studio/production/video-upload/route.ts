@@ -41,6 +41,7 @@ export async function POST(request: Request) {
       ...(job.manifest || {}),
       video: { status: "rendered_private", storage_path: storagePath, mime_type: "video/webm", size_bytes: size, aspect_ratio: "9:16", rendered_at: new Date().toISOString() },
       publication_status: "private",
+      founder_review: { status: "awaiting_review", submitted_at: new Date().toISOString(), note: "" },
     };
     const { error: updateError } = await founder.supabase.from("studio_production_jobs").update({ manifest, updated_at: new Date().toISOString() }).eq("id", job.id).eq("user_id", founder.userId);
     if (updateError) return NextResponse.json({ error: "The video is saved privately, but the production manifest needs repair before review." }, { status: 503 });
