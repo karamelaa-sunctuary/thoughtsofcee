@@ -56,7 +56,7 @@ export default function ProductionReviewWorkspace() {
             <p className="mt-3 max-w-2xl text-sm leading-6 text-[#514941]">The browser will use the six approved Kar + Mini Kar duo artworks directly with the existing voice tracks, use their word timings to place each scene, and save a private 9:16 WebM preview. No new voice generation, paid rendering service, or publishing.</p>
             <ProductionRenderer slides={data.slides} karAudioUrl={data.audio_url} miniAudioUrl={data.mini_kar_audio_url} karWords={data.words || []} miniWords={data.mini_kar_words || []} onReady={(url) => setData(current => current ? { ...current, video_url: url, video_status: "rendered_private" } : current)} />
           </>}
-          <div className="mt-5 flex flex-wrap gap-3"><button disabled className="cursor-not-allowed bg-[#CFC4B7] px-5 py-3 text-[10px] font-bold uppercase tracking-[.12em] text-[#6B625A]">Approve final video · locked</button><button disabled className="cursor-not-allowed border border-[#CFC4B7] px-5 py-3 text-[10px] font-bold uppercase tracking-[.12em] text-[#8A7A6B]">Request revision · awaiting review workflow</button></div>
+          <div className="mt-5 flex flex-wrap gap-3"><Link href="/studio/approvals" className="bg-black px-5 py-3 text-[10px] font-bold uppercase tracking-[.12em] text-white">Open Founder Decision Centre</Link><p className="self-center text-xs text-[#6B625A]">Request revisions or record private final approval there. Publishing remains separate.</p></div>
         </section>
       </>}
     </div>
