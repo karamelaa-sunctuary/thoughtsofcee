@@ -68,13 +68,15 @@ export default async function CreativeStudioPage() {
                 <div><p className="text-[9px] font-bold uppercase tracking-[.24em] text-[#765D4B]">THE FOUNDER'S CREATIVE HOUSE</p><h1 className="mt-7 max-w-[760px] text-[clamp(3.8rem,8vw,7.8rem)] leading-[.78] tracking-[-.055em] [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">MAKE ROOM<br/>FOR THE<br/><span className="text-[#765D4B]">MEANINGFUL.</span></h1><p className="mt-7 max-w-lg text-[16px] font-medium leading-7 text-black">A home for the stories, images and little details that bring Thoughts of Cee to life.</p></div>
                 <div className="mt-8 flex flex-wrap items-center gap-3"><a href="/studio/our-room" className="inline-flex items-center gap-3 rounded-lg bg-[#765D4B] px-5 py-3.5 text-[10px] font-bold uppercase tracking-[.15em] text-[#F5F0E9] transition hover:bg-[#292522]">Come into Our Room <MessageCircle size={14}/></a><a href="/studio/brief" className="inline-flex items-center gap-3 bg-[#292522] px-5 py-3.5 text-[10px] font-bold uppercase tracking-[.15em] transition hover:bg-[#765D4B]" style={{ color: "#F5F0E9" }}>Begin a new story <ArrowUpRight size={14}/></a><a href="/studio/projects" className="inline-flex items-center gap-2 border border-[#CFC4B7] px-5 py-3.5 text-[10px] font-bold uppercase tracking-[.15em] hover:border-black">Explore projects <ArrowUpRight size={13}/></a></div>
               </div>
-              <div className="relative hidden min-h-[360px] items-center justify-center overflow-hidden bg-[#D8C9B8] p-8 lg:flex">
-                <div className="absolute -right-16 -top-16 h-72 w-72 rounded-full border border-[#765D4B]/25"/><div className="absolute -bottom-24 -left-16 h-80 w-80 rounded-full border border-[#765D4B]/25"/>
-                <div className="relative flex aspect-[4/5] w-[min(72%,330px)] rotate-[3deg] flex-col justify-between border border-[#765D4B]/30 bg-[#EAE4DB] p-7 shadow-[18px_20px_45px_rgba(41,37,34,.16)]">
-                  <div className="flex justify-between text-[8px] tracking-[.18em] text-[#765D4B]"><span>THOUGHTS OF CEE</span><span>EST. WITH FEELING</span></div>
-                  <div><p className="font-serif text-[clamp(2rem,4vw,3.3rem)] italic leading-[.92] text-[#292522]">where feelings<br/>become words.</p><div className="mt-5 h-px w-12 bg-[#765D4B]"/><p className="mt-4 text-[8px] uppercase tracking-[.2em] text-[#765D4B]">A story is a place to begin.</p></div>
-                  <div className="flex items-end justify-between"><span className="font-serif text-[13px] italic text-[#765D4B]">Cee.</span><span className="text-[8px] tracking-[.16em] text-[#765D4B]">VOL. 01</span></div>
+              <div className="relative hidden min-h-[360px] flex-col justify-between overflow-hidden bg-[#D8C9B8] p-9 lg:flex">
+                <div className="flex items-center justify-between border-b border-black/30 pb-4 text-[9px] font-bold uppercase tracking-[.2em] text-black"><span>THOUGHTS OF CEE</span><span>EST. WITH FEELING</span></div>
+                <div className="relative z-10 py-8">
+                  <p className="text-[10px] font-bold uppercase tracking-[.22em] text-black">A place to begin</p>
+                  <h2 className="mt-5 text-[clamp(3rem,5vw,5.2rem)] font-black uppercase leading-[.82] tracking-[-.07em] text-black">WHERE<br/>FEELINGS<br/><span className="text-[#765D4B]">BECOME</span><br/>WORDS.</h2>
                 </div>
+                <div className="flex items-end justify-between border-t border-black/30 pt-4 text-[9px] font-bold uppercase tracking-[.16em] text-black"><span>Stories. Images. Ideas.</span><span>THOUGHTS OF CEE / 01</span></div>
+                <div className="pointer-events-none absolute -right-16 top-1/4 h-72 w-72 rounded-full border border-black/20"/>
+                <div className="pointer-events-none absolute -bottom-36 -left-16 h-72 w-72 rounded-full border border-black/20"/>
               </div>
             </div>
           </section>
