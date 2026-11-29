@@ -74,7 +74,7 @@ export default function ProductionApprovalCard() {
     {error && <p role="alert" className="mt-3 border border-[#B98B69] bg-white p-3 text-sm text-[#765D4B]">{error}</p>}
     <div className="mt-4 flex flex-wrap gap-2">
       <button disabled={busy || !note.trim()} onClick={() => void decide("request_revision")} className="inline-flex items-center gap-2 border border-[#765D4B] px-4 py-2 text-xs font-semibold disabled:opacity-50"><RefreshCw size={14}/> Request revision</button>
-      <button disabled={busy || item.status === "approved_private"} onClick={() => void decide("approve_final")} className="inline-flex items-center gap-2 bg-black px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"><Check size={14}/> Approve final video</button>
+      <button disabled={busy || item.status === "approved_private" || item.status === "revision_requested"} onClick={() => void decide("approve_final")} className="inline-flex items-center gap-2 bg-black px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"><Check size={14}/> Approve final video</button>
       <Link href="/studio/production" className="inline-flex items-center border border-[#CFC4B7] px-4 py-2 text-xs font-semibold">Open production room</Link>
     </div>
     <p className="mt-3 text-[10px] text-[#6B625A]">Approval here records a private Founder decision only. It never publishes or shares the video.</p>
