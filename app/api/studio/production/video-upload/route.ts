@@ -45,9 +45,12 @@ export async function POST(request: Request) {
     };
     const { error: updateError } = await founder.supabase.from("studio_production_jobs").update({ manifest, updated_at: new Date().toISOString() }).eq("id", job.id).eq("user_id", founder.userId);
     if (updateError) return NextResponse.json({ error: "The video is saved privately, but the production manifest needs repair before review." }, { status: 503 });
-    const { data: signed, error: signedError } = await storage.createSignedUrl(storagePath, 3600);
-    if (signedError || !signed?.signedUrl) return NextResponse.json({ error: "The private video was saved, but its review link could not be created." }, { status: 503 });
-    return NextResponse.json({ ok: true, status: "rendered_private", video_url: signed.signedUrl, size_bytes: size, published: false });
+    const [{ data: signed, error: signedError }, { data: download, error: downloadError }] = await Promise.all([
+      storage.createSignedUrl(storagePath, 3600),
+      storage.createSignedUrl(storagePath, 3600, { download: "thoughts-of-cee-private-preview.webm" }),
+    ]);
+    if (signedError || !signed?.signedUrl || downloadError || !download?.signedUrl) return NextResponse.json({ error: "The private video was saved, but its preview or download link could not be created." }, { status: 503 });
+    return NextResponse.json({ ok: true, status: "rendered_private", video_url: signed.signedUrl, video_download_url: download.signedUrl, size_bytes: size, published: false });
   }
 
   const { data, error } = await storage.createSignedUploadUrl(storagePath, { upsert: true });
