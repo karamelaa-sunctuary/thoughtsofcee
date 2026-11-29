@@ -68,6 +68,35 @@ export async function GET() {
     }
     return { slide_number: Number(slide.slide_number || slide.number || 0), dialogue: String(slide.dialogue || ""), on_image_text: String(slide.on_image_text || ""), artwork_url: artworkUrl, artwork_name: String(slide?.artwork?.file_name || "") };
   }));
+  // The six approved Kar + Mini Kar duo scenes, in the approved Asset Library order.
+  const duoArtworkIds = [
+    "0e4c8be2-2c55-4298-87fe-dfa260ac8dba", // Wistful Moments in a Cozy Reading Nook
+    "ccb0ccd3-29da-4a7c-9ea9-d69ffc142b14", // Rainy Window Mother-Daughter Portrait
+    "575e69e0-1409-473e-a78e-b7902b156e68", // Rainy Window Kinship
+    "d2f6f4e3-2c5f-40db-b360-8abc9b638e70", // Rainy Window Comfort
+    "9d198bae-eb72-48dd-95c2-057bce7c55f8", // Embraced by the Dusk Tide
+    "46d7d9ec-9cd5-4201-9364-31e781a1473c", // Autumn Walk Through Golden Woods
+  ];
+  const { data: duoAssets } = await founder.supabase
+    .from("studio_assets")
+    .select("id,file_name,storage_path,approval_status")
+    .eq("project_id", job.project_id)
+    .eq("asset_type", "slide_artwork")
+    .eq("approval_status", "approved")
+    .in("id", duoArtworkIds);
+  const duoArtworkById = new Map<string, { file_name: string; url: string }>();
+  await Promise.all((duoAssets || []).map(async (asset: any) => {
+    const { data } = await founder.supabase.storage.from("studio-assets").createSignedUrl(asset.storage_path, 3600);
+    if (data?.signedUrl) duoArtworkById.set(String(asset.id), { file_name: String(asset.file_name), url: data.signedUrl });
+  }));
+  // Use the six duo artworks for scenes 1–6. Keep the approved closing artwork for scene 7.
+  duoArtworkIds.slice(0, 6).forEach((id, index) => {
+    const duo = duoArtworkById.get(id);
+    if (duo && slideCards[index]) {
+      slideCards[index] = { ...slideCards[index], artwork_url: duo.url, artwork_name: duo.file_name };
+    }
+  });
+
   const storage = founder.supabase.storage.from("studio-production");
   const [audio, alignmentFile, review] = await Promise.all([
     storage.createSignedUrl(String(voice.audio_path), 3600),
