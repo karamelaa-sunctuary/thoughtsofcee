@@ -500,3 +500,66 @@ nav {
 @media (max-width: 640px) {
   .toc-studio-brand__name { font-size: 1.55rem; }
 }
+
+
+/* Editable Founder Studio identity: values are supplied by StudioThemeProvider. */
+[data-studio-theme] {
+  --paper: var(--studio-paper, #EAE4DB);
+  --paper-light: var(--studio-paper-light, #F5F0E9);
+  --ink: var(--studio-ink, #000000);
+  --ink-soft: var(--studio-soft-ink, #292522);
+  --accent: var(--studio-accent, #765D4B);
+  --line: var(--studio-line, #CFC4B7);
+  color: var(--studio-soft-ink, #292522);
+  font-family: var(--studio-body-font, var(--font-body));
+}
+[data-studio-theme] h1,
+[data-studio-theme] h2,
+[data-studio-theme] h3,
+[data-studio-theme] h4,
+[data-studio-theme] h5,
+[data-studio-theme] h6,
+[data-studio-theme] .font-heading,
+[data-studio-theme] .brand-title,
+[data-studio-theme] .site-title,
+[data-studio-theme] .logo-text {
+  font-family: var(--studio-heading-font, var(--font-heading));
+}
+[data-studio-theme] p,
+[data-studio-theme] li,
+[data-studio-theme] label,
+[data-studio-theme] input,
+[data-studio-theme] textarea,
+[data-studio-theme] select,
+[data-studio-theme] button {
+  font-family: var(--studio-body-font, var(--font-body));
+}
+[data-studio-theme] .font-serif,
+[data-studio-theme] blockquote,
+[data-studio-theme] .editorial-copy {
+  font-family: var(--studio-editorial-font, var(--font-editorial));
+}
+[data-studio-theme] [class*="bg-[#EAE4DB]"] { background-color: var(--studio-paper) !important; }
+[data-studio-theme] [class*="bg-[#E4DDD3]"] { background-color: color-mix(in srgb, var(--studio-paper) 88%, var(--studio-accent)) !important; }
+[data-studio-theme] [class*="bg-[#F5F0E9]"] { background-color: var(--studio-paper-light) !important; }
+[data-studio-theme] [class*="border-[#CFC4B7]"],
+[data-studio-theme] [class*="border-[#D8CEC2]"],
+[data-studio-theme] [class*="border-[#D8CEC3]"] { border-color: var(--studio-line) !important; }
+[data-studio-theme] [class*="text-[#765D4B]"] { color: var(--studio-accent) !important; }
+[data-studio-theme] [class*="text-[#292522]"] { color: var(--studio-soft-ink) !important; }
+[data-studio-theme] [class*="text-[#514941]"],
+[data-studio-theme] [class*="text-[#6B625A]"],
+[data-studio-theme] [class*="text-[#75685D]"] { color: var(--studio-soft-ink) !important; }
+[data-studio-theme] [class*="rounded-xl"],
+[data-studio-theme] [class*="rounded-lg"],
+[data-studio-theme] .studio-panel,
+[data-studio-theme] .studio-card,
+[data-studio-theme] .studio-control { border-radius: var(--studio-radius) !important; }
+[data-studio-theme] .studio-dark-surface,
+[data-studio-theme] .studio-dark-surface h1,
+[data-studio-theme] .studio-dark-surface h2,
+[data-studio-theme] .studio-dark-surface h3,
+[data-studio-theme] .studio-dark-surface h4,
+[data-studio-theme] .studio-dark-surface p,
+[data-studio-theme] .studio-dark-surface a,
+[data-studio-theme] .studio-dark-surface span { color: var(--studio-paper) !important; }
