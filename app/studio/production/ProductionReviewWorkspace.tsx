@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import ProductionRenderer from "./ProductionRenderer";
+import StudioBrand from "../StudioBrand";
 
 type Slide = { slide_number: number; dialogue: string; on_image_text: string; artwork_url: string | null; artwork_name: string };
 type Word = { text: string; start: number; end: number };
@@ -86,7 +87,7 @@ export default function ProductionReviewWorkspace() {
   }
 
   return <main className="min-h-screen bg-[#EAE4DB] text-[#211E1B]">
-    <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#D8CEC2] bg-[#EAE4DB]/95 px-4 py-3 backdrop-blur sm:px-7"><Link href="/studio" className="text-xs font-bold text-[#765D4B]">← Studio</Link><div className="text-right"><p className="text-[10px] font-bold uppercase tracking-wider">Production Room</p><p className="text-[10px] text-[#8A7A6B]">Private workspace</p></div></header>
+    <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#D8CEC2] bg-[#EAE4DB]/95 px-4 py-3 backdrop-blur sm:px-7"><StudioBrand compact/><div className="text-right"><p className="text-[10px] font-bold uppercase tracking-wider">Production Room</p><p className="text-[10px] text-[#8A7A6B]">Private workspace</p></div></header>
     <div className="mx-auto grid max-w-[1500px] gap-5 px-4 py-5 sm:px-7 lg:grid-cols-[230px_minmax(0,1fr)] lg:py-8">
       <aside className="h-fit rounded-xl border border-[#D8CEC2] bg-[#F5F0E9] p-3 lg:sticky lg:top-20"><div className="px-3 pb-3 pt-2"><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#765D4B]">YOUR WORKSPACE</p><p className="mt-1 text-sm font-semibold">{data?.title||"Current production"}</p></div><nav className="grid grid-cols-2 gap-1 lg:grid-cols-1">{tabs.map(item=><button key={item.id} onClick={()=>setTab(item.id)} className={`rounded-lg px-3 py-3 text-left transition ${tab===item.id?"bg-black text-white":"text-[#514941] hover:bg-[#EAE4DB]"}`}><span className="block text-xs font-semibold">{item.label}</span><span className={`mt-1 block text-[10px] ${tab===item.id?"text-white/65":"text-[#8A7A6B]"}`}>{item.hint}</span></button>)}</nav><div className="mt-4 hidden rounded-lg bg-[#EAE4DB] p-3 lg:block"><p className="text-[9px] font-bold uppercase tracking-wider text-[#765D4B]">Production status</p><p className="mt-1 text-sm font-bold">{loading?"Loading…":error?"Needs attention":status}</p><p className="mt-1 text-[10px] text-[#75685D]">{artworkReady}/{slides.length} scene artworks ready</p></div><Link href="/studio/assets" className="mt-3 block rounded-lg border border-[#D8CEC2] px-3 py-3 text-xs font-semibold hover:bg-white">Open Asset Library ↗</Link><Link href="/studio/content-team" className="mt-1 block rounded-lg border border-[#D8CEC2] px-3 py-3 text-xs font-semibold hover:bg-white">Back to Content Team ↗</Link></aside>
       <section className="min-w-0">
