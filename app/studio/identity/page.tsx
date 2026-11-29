@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import IdentityPanel from "./IdentityPanel";
+import StudioBrand from "../StudioBrand";
 import { createClient } from "@/lib/supabase/server";
 
 function safeMatch(a: string, b: string) {
@@ -41,10 +42,7 @@ export default async function StudioIdentityPage({ searchParams }: { searchParam
 
   return (
     <main className="min-h-screen bg-[#EAE4DB] text-black">
-      <header className="flex items-center justify-between border-b border-[#CFC4B7] px-5 py-5 sm:px-9">
-        <Link href="/studio" className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.16em] text-[#765D4B]"><ArrowLeft size={14}/> Creative Studio</Link>
-        <span className="text-[9px] uppercase tracking-[.18em] text-[#765D4B]">Thoughts of Cee · Founder identity</span>
-      </header>
+      <header className="flex items-center justify-between border-b border-[#CFC4B7] px-5 py-4 sm:px-9"><StudioBrand compact/><Link href="/studio" className="text-[10px] font-bold uppercase tracking-[.16em] text-[#765D4B]">← Founder Studio</Link></header>
       <div className="mx-auto max-w-[880px] px-5 py-12 sm:px-9">
         <div className="flex items-center gap-3 text-[#765D4B]"><ShieldCheck size={20}/><p className="text-[10px] font-bold uppercase tracking-[.2em]">Security foundation · Preview only</p></div>
         <h1 className="mt-5 text-[clamp(3.2rem,8vw,6rem)] leading-[.84] tracking-[-.05em] [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">FOUNDER<br/>IDENTITY.</h1>
