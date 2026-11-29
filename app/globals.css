@@ -691,3 +691,26 @@ nav {
 }
 .studio-content-team :where(button:not(:disabled)) { transition: background-color .18s ease, color .18s ease, border-color .18s ease; }
 .studio-content-team :where(button[class~="bg-black"]) { color: #EAE4DB !important; }
+
+
+/* Founder Studio home: one deliberate corner language, not a mix of square,
+   pill and oversized rounded elements. */
+.studio-home .studio-panel,
+.studio-home .studio-card,
+.studio-home a,
+.studio-home button,
+.studio-home [class*="rounded-"] {
+  border-radius: 12px !important;
+}
+.studio-home aside a { border-radius: 8px !important; }
+.studio-home .studio-panel { overflow: hidden; }
+.studio-home a[class*="bg-[#292522]"],
+.studio-home a[class*="bg-black"],
+.studio-home button[class*="bg-[#292522]"],
+.studio-home button[class*="bg-black"] {
+  color: #F5F0E9 !important;
+}
+.studio-home a[class*="bg-[#292522]"] :where(span,svg),
+.studio-home a[class*="bg-black"] :where(span,svg) {
+  color: #F5F0E9 !important;
+}
