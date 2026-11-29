@@ -31,6 +31,7 @@ function safeMatch(a: string, b: string) {
 
 const tools = [
   { icon: Plus, title: "Create a design", detail: "Start with a blank canvas or a social format", tag: "START HERE" },
+  { icon: BookOpen, title: "Production Brief", detail: "Give each story its category, format and platform plan", tag: "STORY FIRST" },
   { icon: Sparkles, title: "AI Studio", detail: "Turn a thought into an editable creative direction", tag: "ASSISTED" },
   { icon: ImageIcon, title: "Media Library", detail: "Keep photographs, artwork and brand assets together", tag: "LIBRARY" },
   { icon: Layers3, title: "Brand Library", detail: "Your colours, typography and signature details", tag: "IDENTITY" },
@@ -76,6 +77,7 @@ export default async function CreativeStudioPage() {
             <a href="/studio/approvals" className="flex items-center gap-3 px-3 py-3 text-[#514941] hover:bg-black/5"><CheckCircle2 size={16} /> Founder approvals</a>
             <a href="/studio/production" className="flex items-center gap-3 px-3 py-3 text-[#514941] hover:bg-black/5"><Layers3 size={16} /> Production review</a>
             <a href="/studio/creative-guide" className="flex items-center gap-3 px-3 py-3 text-[#514941] hover:bg-black/5"><BookOpen size={16} /> Creative format guide</a>
+            <a href="/studio/brief" className="flex items-center gap-3 px-3 py-3 text-[#514941] hover:bg-black/5"><BookOpen size={16} /> Production brief</a>
           </nav>
           <p className="mb-4 mt-9 text-[9px] font-bold uppercase tracking-[0.2em] text-[#8A7A6B]">Your resources</p>
           <nav className="space-y-1 text-sm">
@@ -127,7 +129,7 @@ export default async function CreativeStudioPage() {
               <div className="grid gap-px border border-[#CFC4B7] bg-[#CFC4B7] sm:grid-cols-2 2xl:grid-cols-4">
                 {tools.map((tool) => {
                   const Icon = tool.icon;
-                  return <a key={tool.title} href={tool.title === "Create a design" ? "/studio/create" : tool.title === "AI Studio" ? "/studio/agents" : tool.title === "Planning Room" ? "/studio/planning" : tool.title === "Media Library" ? "/studio/assets" : "#coming-next"} className="group min-h-[190px] bg-[#F5F0E9] p-6 transition duration-300 hover:-translate-y-1 hover:bg-white hover:shadow-lg">
+                  return <a key={tool.title} href={tool.title === "Create a design" ? "/studio/create" : tool.title === "AI Studio" ? "/studio/agents" : tool.title === "Planning Room" ? "/studio/planning" : tool.title === "Media Library" ? "/studio/assets" : tool.title === "Production Brief" ? "/studio/brief" : "#coming-next"} className="group min-h-[190px] bg-[#F5F0E9] p-6 transition duration-300 hover:-translate-y-1 hover:bg-white hover:shadow-lg">
                     <div className="flex items-start justify-between"><Icon size={20} strokeWidth={1.5} /><span className="text-[8px] uppercase tracking-[0.18em] text-[#8A7A6B]">{tool.tag}</span></div>
                     <h3 className="mt-9 text-2xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">{tool.title}</h3>
                     <p className="mt-2 max-w-[240px] text-xs leading-6 text-[#6B625A]">{tool.detail}</p>
