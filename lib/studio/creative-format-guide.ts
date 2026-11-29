@@ -12,6 +12,25 @@ export type CreativeFormatProfile = {
   outputVariants: string[];
 };
 
+
+export const THOUGHTS_OF_CEE_CONTENT_TAXONOMY = {
+  source: "app/data/writings.ts",
+  editorialCategories: [
+    { id: "letters-i-never-sent", name: "Letters I Never Sent", description: "Unsent words, conversations and feelings that needed somewhere to go." },
+    { id: "days-between", name: "Days Between", description: "The quiet seasons between endings, beginnings and becoming." },
+    { id: "things-i-learned-slowly", name: "Things I Learned Slowly", description: "Lessons understood through time, experience and reflection." },
+    { id: "love-and-loss", name: "Love & Loss", description: "Stories about connection, absence, grief and what remains." },
+    { id: "reflections", name: "Reflections", description: "Personal observations and moments of looking inward." },
+    { id: "becoming", name: "Becoming", description: "Growth, identity and the person we are still learning to be." },
+  ],
+  recurringSeries: [
+    { name: "Thought of the Day", status: "known recurring concept" },
+    { name: "Recently Added", status: "known website feature" },
+    { name: "Kar & Mini Kar Conversations", status: "signature storytelling series" },
+  ],
+  rule: "Categories describe the subject or editorial home. Recurring series describe a repeatable editorial concept. Creative formats describe how a story is produced. Platform outputs describe where and how it is delivered.",
+} as const;
+
 export const FOUNDER_CREATIVE_GUIDE = {
   version: 1,
   brand: "Thoughts of Cee",
