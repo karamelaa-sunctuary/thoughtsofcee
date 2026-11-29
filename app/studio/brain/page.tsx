@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, BrainCircuit } from "lucide-react";
 import BrainConsole from "./BrainConsole";
+import StudioBrand from "../StudioBrand";
 
 function safeMatch(a: string, b: string) {
   const left = Buffer.from(a); const right = Buffer.from(b);
@@ -20,10 +21,7 @@ export default async function BrainPage() {
   const configured = Boolean(process.env.GEMINI_API_KEY);
 
   return <main className="min-h-screen bg-[#EAE4DB] text-black">
-    <header className="flex items-center justify-between border-b border-[#CFC4B7] px-5 py-5 sm:px-9">
-      <Link href="/studio/agents" className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.16em] text-[#765D4B]"><ArrowLeft size={14}/> AI team</Link>
-      <span className="text-[9px] uppercase tracking-[.18em] text-[#765D4B]">Thoughts of Cee · The Brain</span>
-    </header>
+    <header className="flex items-center justify-between border-b border-[#CFC4B7] px-5 py-4 sm:px-9"><StudioBrand compact/><Link href="/studio/agents" className="text-[10px] font-bold uppercase tracking-[.16em] text-[#765D4B]">← AI team</Link></header>
     <div className="mx-auto max-w-[1120px] px-5 py-10 sm:px-9 sm:py-14">
       <div className="flex items-center gap-3 text-[#765D4B]"><BrainCircuit size={22}/><p className="text-[10px] font-bold uppercase tracking-[.22em]">Central intelligence · supervised pilot</p></div>
       <h1 className="mt-5 text-[clamp(3.5rem,8vw,7rem)] leading-[.82] tracking-[-.05em] [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">THE BRAIN.</h1>
