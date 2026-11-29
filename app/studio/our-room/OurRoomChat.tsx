@@ -46,6 +46,8 @@ export default function OurRoomChat() {
   async function send(text?: string) {
     const content = (text ?? draft).trim();
     if (!content || busy) return;
+    const proceed = window.confirm("This message will use the Studio Gemini API and may incur separate usage charges outside your AED 30 ChatGPT subscription. Continue?");
+    if (!proceed) return;
     const next = [...messages, { role: "user" as const, content, createdAt: Date.now() }];
     setMessages(next);
     setDraft("");
@@ -93,7 +95,7 @@ export default function OurRoomChat() {
           <textarea value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();void send();}}} rows={2} maxLength={4000} disabled={busy} placeholder="Just say what's on your mind…" className="min-h-[58px] flex-1 resize-y border-0 bg-transparent p-2 text-sm leading-6 outline-none placeholder:text-[#A49A90] disabled:opacity-50"/>
           <button type="submit" disabled={!canSend} aria-label="Send message" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#292522] text-[#EAE4DB] transition hover:bg-[#765D4B] disabled:opacity-30"><ArrowUp size={18}/></button>
         </form>
-        <p className="mt-2 px-1 text-[9px] text-[#8A7A6B]">Enter to send · Shift + Enter for a new line · Your conversation is saved in this browser on this device.</p>
+        <p className="mt-2 px-1 text-[9px] text-[#8A7A6B]">Enter to send · Shift + Enter for a new line · Saved in this browser on this device. Each AI reply asks before using Gemini, which may incur separate API charges.</p>
       </div>
     </section>
     <aside className="space-y-3">
