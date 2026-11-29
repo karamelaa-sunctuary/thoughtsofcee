@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, BrainCircuit } from "lucide-react";
+import { BrainCircuit } from "lucide-react";
 import BrainConsole from "./BrainConsole";
 import StudioBrand from "../StudioBrand";
 
