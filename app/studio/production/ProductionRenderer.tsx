@@ -37,7 +37,7 @@ function editDistance(a: string[], b: string[]) {
 }
 
 function findSegment(dialogue: string, words: Word[], cursor: number): Segment | null {
-  const expected = tokens(dialogue.replace(/^Mini\\s+Kar\\s*:\\s*/i, "").replace(/^Kar\\s*:\\s*/i, ""));
+  const expected = tokens(dialogue.replace(/^Mini\s+Kar\s*:\s*/i, "").replace(/^Kar\s*:\s*/i, ""));
   if (!expected.length) return null;
   const actual = words.map(word => tokens(word.text)[0] || "");
   let best: { start: number; end: number; score: number } | null = null;
