@@ -668,3 +668,26 @@ nav {
 }
 .studio-app-content :where(input,textarea,select) { border-radius:10px; }
 .studio-app-content :where(button:not([class*="rounded-full"])) { border-radius:10px; }
+
+
+/* Dark actions and panels: keep their labels legible across every Studio workspace. */
+.studio-app-content [class~="bg-black"],
+.studio-app-content [class*="bg-[#292522]"],
+.studio-app-content [class*="bg-[#171411]"] {
+  color: #EAE4DB !important;
+}
+.studio-app-content [class~="bg-black"] :where(a,button,span,p,h1,h2,h3,h4,label),
+.studio-app-content [class*="bg-[#292522]"] :where(a,button,span,p,h1,h2,h3,h4,label),
+.studio-app-content [class*="bg-[#171411]"] :where(a,button,span,p,h1,h2,h3,h4,label) {
+  color: #EAE4DB !important;
+}
+.studio-app-content :where(button,a)[class~="bg-black"],
+.studio-app-content :where(button,a)[class*="bg-[#292522]"] {
+  color: #EAE4DB !important;
+}
+.studio-app-content :where(button,a)[class~="bg-black"] :where(span,svg),
+.studio-app-content :where(button,a)[class*="bg-[#292522]"] :where(span,svg) {
+  color: #EAE4DB !important;
+}
+.studio-content-team :where(button:not(:disabled)) { transition: background-color .18s ease, color .18s ease, border-color .18s ease; }
+.studio-content-team :where(button[class~="bg-black"]) { color: #EAE4DB !important; }
