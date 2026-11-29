@@ -4,13 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
-  BookOpen, BrainCircuit, CheckCircle2, Clapperboard, FolderKanban, Home,
+  BookOpen, BrainCircuit, CheckCircle2, Clapperboard, ClipboardList, FolderKanban, Home,
   Image, LayoutDashboard, MessageCircle, Palette, PenSquare, Settings2,
   ShieldCheck, Users, Workflow, ChevronDown,
 } from "lucide-react";
 
 const primary = [
   { href: "/studio", label: "House", icon: Home },
+  { href: "/studio/taskboard", label: "Founder Taskboard", icon: ClipboardList },
   { href: "/studio/our-room", label: "Our Room", icon: MessageCircle },
   { href: "/studio/projects", label: "Projects", icon: FolderKanban },
 ];
