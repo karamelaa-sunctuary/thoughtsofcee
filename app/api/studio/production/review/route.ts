@@ -151,10 +151,15 @@ export async function GET() {
   }
 
   let videoUrl: string | null = null;
+  let videoDownloadUrl: string | null = null;
   const videoPath = typeof job.manifest?.video?.storage_path === "string" ? job.manifest.video.storage_path : null;
   if (videoPath && job.manifest?.video?.status === "rendered_private") {
-    const { data: videoSigned } = await storage.createSignedUrl(videoPath, 3600);
+    const [{ data: videoSigned }, { data: videoDownload }] = await Promise.all([
+      storage.createSignedUrl(videoPath, 3600),
+      storage.createSignedUrl(videoPath, 3600, { download: "thoughts-of-cee-private-preview.webm" }),
+    ]);
     videoUrl = videoSigned?.signedUrl || null;
+    videoDownloadUrl = videoDownload?.signedUrl || null;
   }
 
   return NextResponse.json({
@@ -165,6 +170,7 @@ export async function GET() {
     characters: { kar: karCharacter, mini_kar: miniKarCharacter },
     aspect_ratio: "9:16",
     video_url: videoUrl,
+    video_download_url: videoDownloadUrl,
     video_status: String(job.manifest?.video?.status || "not_assembled"),
     founder_review_status: String(job.manifest?.founder_review?.status || "awaiting_review"),
     founder_review_note: String(job.manifest?.founder_review?.note || ""),
