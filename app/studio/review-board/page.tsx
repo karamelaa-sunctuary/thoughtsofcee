@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, ShieldCheck } from "lucide-react";
+import { CheckCircle2, ShieldCheck } from "lucide-react";
 import StudioBrand from "../StudioBrand";
 function safeMatch(a:string,b:string){const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y)}
 const stages=[["01","Create","The specialist produces a first draft against an agreed brief."],["02","Challenge","Relevant reviewers independently assess the work against their own criteria."],["03","Revise","The specialist responds to feedback and explains what changed or why it disagreed."],["04","Synthesize","The Brain summarizes arguments, unresolved issues and recommendations."],["05","Approve","You decide: approve, request another revision or reject."]];
