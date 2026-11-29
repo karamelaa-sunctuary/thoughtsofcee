@@ -31,20 +31,20 @@ export default async function FounderCreativeGuidePage() {
         <h2 className="mt-2 text-3xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">THE THOUGHTS OF CEE UNIVERSE.</h2>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-[#514941]">Categories, recurring series, creative formats and platform outputs are separate layers. A single story can belong to an editorial category and be adapted into several formats.</p>
         <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {THOUGHTS_OF_CEE_CONTENT_TAXONOMY.editorialCategories.map((category,index) => <article key={category.id} className="border border-[#CFC4B7] bg-[#F5F0E9] p-5">
+          {THOUGHTS_OF_CEE_CONTENT_TAXONOMY.editorialCategories.map((category,index) => <article key={category.id} className="studio-card bg-[#F5F0E9] p-5">
             <p className="text-[9px] font-bold uppercase tracking-[.15em] text-[#765D4B]">0{index+1} · Editorial category</p>
             <h3 className="mt-2 text-xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">{category.name}</h3>
             <p className="mt-2 text-xs leading-5 text-[#514941]">{category.description}</p>
           </article>)}
         </div>
-        <div className="mt-4 border border-[#CFC4B7] bg-[#292522] p-5 text-[#EAE4DB]">
+        <div className="studio-dark-surface studio-card mt-4 bg-[#292522] p-5 text-[#EAE4DB]">
           <p className="text-[9px] font-bold uppercase tracking-[.15em] text-[#D1B9A2]">Recurring series and features</p>
           <div className="mt-3 flex flex-wrap gap-2">{THOUGHTS_OF_CEE_CONTENT_TAXONOMY.recurringSeries.map(series=><span key={series.name} className="border border-[#8B6F5C] px-3 py-2 text-xs">{series.name}</span>)}</div>
           <p className="mt-4 text-xs leading-5 text-[#E0D7CD]">{THOUGHTS_OF_CEE_CONTENT_TAXONOMY.rule}</p>
         </div>
       </section>
       <section className="mt-10 grid gap-4 md:grid-cols-2">
-        <article className="border border-[#CFC4B7] bg-[#F5F0E9] p-5">
+        <article className="studio-card bg-[#F5F0E9] p-5">
           <p className="text-[9px] font-bold uppercase tracking-[.18em] text-[#765D4B]">Founder direction</p>
           <h2 className="mt-2 text-2xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">HYBRID CINEMATIC × EDITORIAL</h2>
           <p className="mt-3 text-sm leading-6 text-[#514941]">{guide.founderDirection.visualStyleDefinition}</p>
@@ -68,7 +68,7 @@ export default async function FounderCreativeGuidePage() {
         <p className="text-[9px] font-bold uppercase tracking-[.18em] text-[#765D4B]">Creative formats & outputs</p>
         <h2 className="mt-2 text-3xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">THE FULL CONTENT ECOSYSTEM.</h2>
         <div className="mt-5 grid gap-4 lg:grid-cols-3">
-          {CREATIVE_FORMAT_PROFILES.map(profile => <article key={profile.id} className="border border-[#CFC4B7] bg-[#F5F0E9] p-5">
+          {CREATIVE_FORMAT_PROFILES.map(profile => <article key={profile.id} className="studio-card bg-[#F5F0E9] p-5">
             <p className="text-[9px] font-bold uppercase tracking-[.15em] text-[#765D4B]">{profile.id.replaceAll("_"," ")}</p>
             <h3 className="mt-2 text-2xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">{profile.name}</h3>
             <p className="mt-3 text-sm leading-6 text-[#514941]">{profile.purpose}</p>
@@ -84,7 +84,7 @@ export default async function FounderCreativeGuidePage() {
           ["Writing rules", guide.founderDirection.writingRules],
           ["Text and safe zones", guide.founderDirection.textRules],
           ["Audio and approvals", [...guide.founderDirection.audioRules, ...guide.founderDirection.approvalRules]],
-        ].map(([heading, items]) => <article key={heading as string} className="border border-[#CFC4B7] bg-[#F5F0E9] p-5"><h3 className="text-xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">{heading as string}</h3><ul className="mt-3 space-y-2 text-xs leading-5 text-[#514941]">{(items as string[]).map(item => <li key={item}>• {item}</li>)}</ul></article>)}
+        ].map(([heading, items]) => <article key={heading as string} className="studio-card bg-[#F5F0E9] p-5"><h3 className="text-xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">{heading as string}</h3><ul className="mt-3 space-y-2 text-xs leading-5 text-[#514941]">{(items as string[]).map(item => <li key={item}>• {item}</li>)}</ul></article>)}
       </section>
       <p className="mt-10 border-t border-[#CFC4B7] pt-5 text-xs leading-6 text-[#765D4B]">Founder-controlled standard. Any exception, replacement of approved assets, paid generation or publishing requires explicit Founder approval.</p>
     </div>
