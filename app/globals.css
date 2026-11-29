@@ -740,3 +740,15 @@ nav {
 .studio-home .italic, .studio-our-room .italic { font-style: normal !important; }
 .studio-home :where(p,span,small,label,li,a,button) { color: #000000; }
 .studio-home .studio-dark-surface :where(p,span,small,label,li,a,button) { color:#EAE4DB !important; }
+
+
+/* Only one primary navigation is visible at a time.
+   The mobile strip was overriding Tailwind's lg:hidden utility on desktop. */
+@media (min-width: 1024px) {
+  .studio-mobile-nav { display: none !important; }
+  .studio-global-nav { display: flex !important; }
+}
+@media (max-width: 1023px) {
+  .studio-global-nav { display: none !important; }
+  .studio-mobile-nav { display: flex !important; }
+}
