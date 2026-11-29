@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import IdentityPanel from "./IdentityPanel";
 import StudioBrand from "../StudioBrand";
 import { createClient } from "@/lib/supabase/server";
