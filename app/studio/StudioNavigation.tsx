@@ -12,6 +12,8 @@ const links = [
   { href: "/studio/content-team", label: "Content Team", icon: Users },
   { href: "/studio/assets", label: "Creative Library", icon: Image },
   { href: "/studio/production", label: "Production", icon: Clapperboard },
+  { href: "/studio/voice", label: "Voice Studio", icon: MessageCircle },
+  { href: "/studio/create", label: "Design Studio", icon: Palette },
   { href: "/studio/approvals", label: "Approvals", icon: CheckCircle2 },
   { href: "/studio/brain", label: "The Brain", icon: BrainCircuit },
   { href: "/studio/agents", label: "The Minions", icon: Workflow },
@@ -38,7 +40,7 @@ export default function StudioNavigation() {
       <div className="studio-global-nav__foot">PRIVATE FOUNDER SPACE<br/><span>Nothing publishes without your approval.</span></div>
     </aside>
     <div className="studio-mobile-nav lg:hidden" aria-label="Founder Studio navigation">
-      {links.slice(0,8).map(({href,label,icon:Icon}) => {
+      {links.map(({href,label,icon:Icon}) => {
         const active = pathname === href || pathname.startsWith(href + "/");
         return <Link key={href} href={href} className={active ? "is-active" : ""}><Icon size={15}/><span>{label}</span></Link>;
       })}
