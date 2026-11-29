@@ -70,7 +70,7 @@ export default async function CreativeStudioPage() {
           <nav className="space-y-1 text-sm">
             <a href="/studio" className="flex items-center gap-3 bg-black px-3 py-3" style={{ color: "#EAE4DB" }}><FolderOpen size={16} /> Overview</a>
             <a href="/studio/projects" className="flex items-center gap-3 px-3 py-3 text-[#514941] hover:bg-black/5"><Layers3 size={16} /> My projects</a>
-            <a href="/studio/projects" className="flex items-center gap-3 px-3 py-3 text-[#514941] hover:bg-black/5"><Plus size={16} /> Create</a>
+            <a href="/studio/create" className="flex items-center gap-3 px-3 py-3 text-[#514941] hover:bg-black/5"><Plus size={16} /> Create</a>
             <a href="/studio/agents" className="flex items-center gap-3 px-3 py-3 text-[#514941] hover:bg-black/5"><WandSparkles size={16} /> AI Agents</a>
             <a href="/studio/departments" className="flex items-center gap-3 px-3 py-3 text-[#514941] hover:bg-black/5"><ListTodo size={16} /> Departments</a>
             <a href="/studio/brain" className="flex items-center gap-3 px-3 py-3 text-[#514941] hover:bg-black/5"><Sparkles size={16} /> Brain Console</a>
@@ -81,13 +81,13 @@ export default async function CreativeStudioPage() {
           </nav>
           <p className="mb-4 mt-9 text-[9px] font-bold uppercase tracking-[0.2em] text-[#8A7A6B]">Your resources</p>
           <nav className="space-y-1 text-sm">
-            <a href="#brand" className="flex items-center gap-3 px-3 py-3 text-[#514941] hover:bg-black/5"><BookOpen size={16} /> Brand library</a>
+            <a href="/studio/creative-guide" className="flex items-center gap-3 px-3 py-3 text-[#514941] hover:bg-black/5"><BookOpen size={16} /> Brand & creative guide</a>
             <a href="/studio/assets" className="flex items-center gap-3 px-3 py-3 text-[#514941] hover:bg-black/5"><ImageIcon size={16} /> Asset library</a>
             <a href="/studio/voice" className="flex items-center gap-3 px-3 py-3 text-[#514941] hover:bg-black/5"><Sparkles size={16} /> Founder voice</a>
             <a href="/studio/planning" className="flex items-center gap-3 px-3 py-3 text-[#514941] hover:bg-black/5"><Clock3 size={16} /> Planning room</a>
           </nav>
           <div className="mt-auto border-t border-[#CFC4B7] pt-5">
-            <a href="#settings" className="mb-4 flex items-center gap-3 text-xs text-[#514941]"><Settings2 size={15} /> Studio settings</a>
+            <a href="/studio/identity" className="mb-4 flex items-center gap-3 text-xs text-[#514941]"><Settings2 size={15} /> Studio identity</a>
             <form action={endStudioSession}>
               <button className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#765D4B] hover:text-black">Lock workspace ↗</button>
             </form>
@@ -160,9 +160,25 @@ export default async function CreativeStudioPage() {
               </div>
             </section>
 
-            <section id="projects" className="grid gap-8 border-y border-[#CFC4B7] py-10 md:grid-cols-2">
-              <div><p className="text-[9px] uppercase tracking-[0.2em] text-[#765D4B]">Your work, gathered</p><h2 className="mt-2 text-3xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">PROJECTS WILL LIVE HERE.</h2><p className="mt-3 max-w-md text-xs leading-6 text-[#6B625A]">Saved designs, drafts and versions will have a home here once the editor and project saving are connected.</p></div>
-              <div className="flex min-h-36 items-center justify-center border border-dashed border-[#B9AA9A] text-center"><div><FolderOpen className="mx-auto mb-3 text-[#8A7A6B]" size={22} /><p className="text-[10px] uppercase tracking-[0.15em] text-[#765D4B]">No projects yet</p></div></div>
+            <section id="projects" className="border-y border-[#CFC4B7] py-10">
+              <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
+                <div><p className="text-[9px] uppercase tracking-[0.2em] text-[#765D4B]">The creative process</p><h2 className="mt-2 text-3xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">FROM FIRST THOUGHT TO FINAL FRAME.</h2><p className="mt-3 max-w-xl text-xs leading-6 text-[#6B625A]">A clear path for every piece of work. Each stage stays private until you decide it is ready to move forward.</p></div>
+                <a href="/studio/brief" className="inline-flex w-fit items-center gap-2 border border-black px-4 py-3 text-[9px] font-bold uppercase tracking-[.14em] transition hover:bg-black hover:text-[#EAE4DB]">Start a production brief <ArrowUpRight size={13}/></a>
+              </div>
+              <div className="mt-7 grid gap-px border border-[#CFC4B7] bg-[#CFC4B7] sm:grid-cols-2 xl:grid-cols-5">
+                {[
+                  {n:"01",title:"The idea",detail:"Choose the story and its editorial home.",href:"/studio/brief",tag:"BRIEF ROOM"},
+                  {n:"02",title:"The writing",detail:"Shape the script with the Content Team.",href:"/studio/content-team",tag:"SPECIALISTS"},
+                  {n:"03",title:"The artwork",detail:"Review each image at full size before approval.",href:"/studio/assets",tag:"ASSET LIBRARY"},
+                  {n:"04",title:"The film",detail:"Move approved scenes into private video production.",href:"/studio/production",tag:"PRODUCTION"},
+                  {n:"05",title:"Your decision",detail:"Review the final work. Publishing stays separate.",href:"/studio/approvals",tag:"FOUNDER"},
+                ].map((step,index)=><a href={step.href} key={step.n} className="group bg-[#F5F0E9] p-5 transition hover:bg-white">
+                  <div className="flex items-center justify-between"><span className="text-2xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif] text-[#765D4B]">{step.n}</span><ArrowUpRight size={14} className="opacity-40 transition group-hover:translate-x-1 group-hover:-translate-y-1"/></div>
+                  <h3 className="mt-5 text-xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">{step.title}</h3>
+                  <p className="mt-2 min-h-10 text-[10px] leading-5 text-[#6B625A]">{step.detail}</p>
+                  <p className="mt-4 text-[8px] font-bold uppercase tracking-[.16em] text-[#765D4B]">{step.tag}</p>
+                </a>)}
+              </div>
             </section>
 
             <section id="coming-next" className="grid gap-4 py-10 sm:grid-cols-3">
