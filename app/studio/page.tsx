@@ -36,7 +36,7 @@ export default async function CreativeStudioPage() {
   const sessionToken = cookieStore.get("toc_studio_session")?.value ?? "";
   if (!safeMatch(sessionToken, expectedToken)) redirect("/studio/access");
 
-  return <main className="min-h-screen bg-[#EAE4DB] text-[#292522]">
+  return <main className="studio-home min-h-screen bg-[#EAE4DB] text-[#292522]">
     <div className="flex min-h-screen">
       <aside className="hidden w-[252px] shrink-0 flex-col border-r border-[#CFC4B7] bg-[#E4DDD3] px-6 py-7 lg:flex">
         <StudioBrand className="mb-1" />
