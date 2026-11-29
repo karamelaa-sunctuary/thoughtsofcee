@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { ArrowUpRight, BookOpen, CheckCircle2, Clock3, FolderOpen, Image as ImageIcon, Layers3, ListTodo, Plus, Settings2, Sparkles, WandSparkles } from "lucide-react";
+import { ArrowUpRight, BookOpen, CheckCircle2, Clock3, FolderOpen, Image as ImageIcon, Layers3, ListTodo, Plus, Settings2, Sparkles, WandSparkles, MessageCircle } from "lucide-react";
 import StudioBrand from "./StudioBrand";
 
 async function endStudioSession() {
@@ -16,7 +16,7 @@ function safeMatch(a: string, b: string) {
 }
 
 const navGroups = [
-  { label: "THE HOUSE", items: [{ href: "/studio", label: "Home", icon: FolderOpen }, { href: "/studio/projects", label: "Projects", icon: Layers3 }, { href: "/studio/brief", label: "New story", icon: Plus }] },
+  { label: "THE HOUSE", items: [{ href: "/studio/our-room", label: "Our Room", icon: MessageCircle }, { href: "/studio", label: "Home", icon: FolderOpen }, { href: "/studio/projects", label: "Projects", icon: Layers3 }, { href: "/studio/brief", label: "New story", icon: Plus }] },
   { label: "THE WORKROOM", items: [{ href: "/studio/content-team", label: "Content team", icon: WandSparkles }, { href: "/studio/assets", label: "Creative library", icon: ImageIcon }, { href: "/studio/production", label: "Production room", icon: Sparkles }] },
   { label: "THE FOUNDER'S DESK", items: [{ href: "/studio/approvals", label: "Approvals", icon: CheckCircle2 }, { href: "/studio/brain", label: "Brain console", icon: Sparkles }, { href: "/studio/planning", label: "Planning room", icon: Clock3 }] },
 ];
@@ -66,7 +66,7 @@ export default async function CreativeStudioPage() {
             <div className="grid min-h-[360px] lg:grid-cols-[1.2fr_.8fr]">
               <div className="flex flex-col justify-between p-7 sm:p-10 lg:p-12">
                 <div><p className="text-[9px] font-bold uppercase tracking-[.24em] text-[#765D4B]">THE FOUNDER'S CREATIVE HOUSE</p><h1 className="mt-7 max-w-[760px] text-[clamp(3.8rem,8vw,7.8rem)] leading-[.78] tracking-[-.055em] [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">MAKE ROOM<br/>FOR THE<br/><span className="text-[#765D4B]">MEANINGFUL.</span></h1><p className="mt-7 max-w-lg font-serif text-[18px] italic leading-7 text-[#6B625A]">A home for the stories, images and little details that bring Thoughts of Cee to life.</p></div>
-                <div className="mt-8 flex flex-wrap items-center gap-3"><a href="/studio/brief" className="inline-flex items-center gap-3 bg-[#292522] px-5 py-3.5 text-[10px] font-bold uppercase tracking-[.15em] text-[#F5F0E9] transition hover:bg-[#765D4B]">Begin a new story <ArrowUpRight size={14}/></a><a href="/studio/projects" className="inline-flex items-center gap-2 border border-[#CFC4B7] px-5 py-3.5 text-[10px] font-bold uppercase tracking-[.15em] hover:border-black">Explore projects <ArrowUpRight size={13}/></a></div>
+                <div className="mt-8 flex flex-wrap items-center gap-3"><a href="/studio/our-room" className="inline-flex items-center gap-3 rounded-lg bg-[#765D4B] px-5 py-3.5 text-[10px] font-bold uppercase tracking-[.15em] text-[#F5F0E9] transition hover:bg-[#292522]">Come into Our Room <MessageCircle size={14}/></a><a href="/studio/brief" className="inline-flex items-center gap-3 bg-[#292522] px-5 py-3.5 text-[10px] font-bold uppercase tracking-[.15em] text-[#F5F0E9] transition hover:bg-[#765D4B]">Begin a new story <ArrowUpRight size={14}/></a><a href="/studio/projects" className="inline-flex items-center gap-2 border border-[#CFC4B7] px-5 py-3.5 text-[10px] font-bold uppercase tracking-[.15em] hover:border-black">Explore projects <ArrowUpRight size={13}/></a></div>
               </div>
               <div className="relative hidden min-h-[360px] items-center justify-center overflow-hidden bg-[#D8C9B8] p-8 lg:flex">
                 <div className="absolute -right-16 -top-16 h-72 w-72 rounded-full border border-[#765D4B]/25"/><div className="absolute -bottom-24 -left-16 h-80 w-80 rounded-full border border-[#765D4B]/25"/>
