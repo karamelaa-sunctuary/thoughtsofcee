@@ -19,10 +19,13 @@ export const STUDIO_THEME_KEY = "toc-studio-brand-theme-v1";
 export function StudioThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<Theme>(DEFAULTS);
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STUDIO_THEME_KEY);
-      if (saved) setTheme({ ...DEFAULTS, ...JSON.parse(saved) });
-    } catch { /* Keep the default identity if local settings are unreadable. */ }
+    const applySaved = () => {
+      try { const saved = localStorage.getItem(STUDIO_THEME_KEY); setTheme(saved ? { ...DEFAULTS, ...JSON.parse(saved) } : DEFAULTS); }
+      catch { setTheme(DEFAULTS); }
+    };
+    applySaved();
+    window.addEventListener("toc-studio-theme-updated", applySaved);
+    return () => window.removeEventListener("toc-studio-theme-updated", applySaved);
   }, []);
   const style = useMemo(() => ({
     "--studio-paper": theme.paper, "--studio-paper-light": theme.paperLight,
