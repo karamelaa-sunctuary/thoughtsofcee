@@ -462,3 +462,41 @@ nav {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* ========================================
+   FOUNDER STUDIO — EDITORIAL HOUSE
+   ======================================== */
+.toc-studio-brand { gap: 7px; color: #171411; text-decoration: none; }
+.toc-studio-brand__name {
+  display: flex; flex-direction: column;
+  font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+  font-size: clamp(1.65rem, 2.3vw, 2.15rem);
+  font-weight: 900; line-height: .76; letter-spacing: -.055em;
+  text-transform: uppercase;
+}
+.toc-studio-brand__name span { display: block; }
+.toc-studio-brand__name--compact { font-size: 1.35rem; }
+.toc-studio-brand__subtitle {
+  margin-top: 5px; font-family: var(--font-body); font-size: .58rem;
+  font-weight: 800; letter-spacing: .22em; line-height: 1.4;
+  text-transform: uppercase; color: #765D4B;
+}
+.studio-dark-surface,
+.studio-dark-surface h1,
+.studio-dark-surface h2,
+.studio-dark-surface h3,
+.studio-dark-surface h4,
+.studio-dark-surface h5,
+.studio-dark-surface h6,
+.studio-dark-surface p,
+.studio-dark-surface a,
+.studio-dark-surface span,
+.studio-dark-surface label { color: #EAE4DB !important; }
+.studio-dark-surface .studio-muted-text { color: #D1B9A2 !important; }
+.studio-panel { border-radius: 16px; border: 1px solid #CFC4B7; overflow: hidden; }
+.studio-card { border-radius: 14px; border: 1px solid #CFC4B7; }
+.studio-control { border-radius: 10px; }
+@media (max-width: 640px) {
+  .toc-studio-brand__name { font-size: 1.55rem; }
+}
