@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import AgentRegistryPanel from "./AgentRegistryPanel";
-import { ArrowLeft, ArrowUpRight, BrainCircuit, BookOpen, HeartHandshake, Clapperboard, Compass, FileText, Globe, Image as ImageIcon, PenLine, Palette, Share2, Sparkles, ChartNoAxesCombined, ShieldCheck, Scale } from "lucide-react";
+import { ArrowUpRight, BrainCircuit, BookOpen, HeartHandshake, Clapperboard, Compass, FileText, Globe, Image as ImageIcon, PenLine, Palette, Share2, Sparkles, ChartNoAxesCombined, ShieldCheck, Scale } from "lucide-react";
 
 function safeMatch(a: string, b: string) {
   const left = Buffer.from(a); const right = Buffer.from(b);
@@ -44,8 +44,8 @@ export default async function StudioAgentsPage() {
   return (
     <main className="min-h-screen bg-[#EAE4DB] text-black">
       <header className="flex items-center justify-between border-b border-[#CFC4B7] px-5 py-5 sm:px-9">
-        <Link href="/studio" className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.16em] text-[#765D4B]"><ArrowLeft size={14}/> Creative Studio</Link>
-        <span className="text-[9px] uppercase tracking-[.18em] text-[#765D4B]">Thoughts of Cee</span>
+        <span className="text-[9px] font-bold uppercase tracking-[.2em] text-[#765D4B]">FOUNDER STUDIO / AI TEAM</span>
+        <Link href="/studio" className="text-[10px] font-bold uppercase tracking-[.16em] text-[#765D4B]">← Studio home</Link>
       </header>
       <div className="mx-auto max-w-[1320px] px-5 py-12 sm:px-9">
         <p className="mb-5 text-[10px] font-bold uppercase tracking-[.25em] text-[#765D4B]">Your AI department</p>
