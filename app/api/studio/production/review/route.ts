@@ -35,6 +35,7 @@ export async function GET() {
     .from("studio_production_jobs")
     .select("id,project_id,manifest,status")
     .eq("id", JOB_ID)
+    .eq("user_id", founder.userId)
     .single();
   if (error || !job || job.manifest?.voice?.status !== "rendered_private") {
     return NextResponse.json({ error: "Private narration is not available for review." }, { status: 404 });
