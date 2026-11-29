@@ -87,6 +87,11 @@ export default function ProductionBriefBuilder() {
     setSaved(true);
   }
 
+  function continueToContentTeam() {
+    localStorage.setItem("toc-production-brief-v1", JSON.stringify(brief));
+    window.location.assign("/studio/content-team?from=brief");
+  }
+
   const canCopy = Boolean(brief.title.trim() && brief.sourceStory.trim() && brief.platforms.length && format);
 
   return <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -149,7 +154,8 @@ export default function ProductionBriefBuilder() {
       <div className="mt-6 border-t border-white/20 pt-5"><p className="text-[9px] font-bold uppercase tracking-wider text-[#D1B9A2]">Always protected</p><ul className="mt-3 space-y-2 text-[10px] leading-5 text-[#E0D7CD]"><li>• Hybrid cinematic/editorial direction</li><li>• Integrated dialogue presentation</li><li>• Captions and hashtags stay separate</li><li>• Private by default</li><li>• Founder approval before final decisions</li><li>• Publishing requires separate approval</li></ul></div>
       <button type="button" disabled={!ready} onClick={saveBrief} className="mt-6 w-full border border-white/40 px-4 py-3 text-[10px] font-bold uppercase tracking-wider disabled:opacity-40">{saved ? "Brief saved on this device ✓" : "Save brief on this device"}</button>
       <button type="button" disabled={!canCopy} onClick={() => void copyBrief()} className="mt-2 w-full bg-[#EAE4DB] px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-black disabled:opacity-40">{copied ? "Brief copied ✓" : "Copy production brief"}</button>
-      <p className="mt-3 text-[9px] leading-5 text-[#D1B9A2]">This prepares the direction only. It does not start generation, spend credits or publish content.</p>
+      <button type="button" disabled={!canCopy} onClick={continueToContentTeam} className="mt-2 w-full border border-[#D1B9A2] px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-[#EAE4DB] disabled:opacity-40">Continue to Content Team →</button>
+      <p className="mt-3 text-[9px] leading-5 text-[#D1B9A2]">This passes your brief to the Content Team for review. Nothing runs until you press its Run button; that workflow has a displayed API budget cap and returns to Founder review. No images are generated or published here.</p>
     </aside>
   </div>;
 }
