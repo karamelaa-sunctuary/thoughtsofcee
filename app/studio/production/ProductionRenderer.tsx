@@ -12,7 +12,7 @@ type Props = {
   miniAudioUrl: string | null;
   karWords: Word[];
   miniWords: Word[];
-  onReady: (url: string) => void;
+  onReady: (urls: { previewUrl: string; downloadUrl: string }) => void;
 };
 
 type Segment = { start: number; end: number; words: Word[] };
@@ -222,7 +222,7 @@ export default function ProductionRenderer({ slides, karAudioUrl, miniAudioUrl, 
       let result: any;
       try { result = JSON.parse(responseText); } catch { throw new Error(`Could not confirm private upload (HTTP ${response.status}): ${responseText.slice(0, 180)}`); }
       if (!response.ok || !result?.video_url) throw new Error(result.error || "The private video could not be confirmed.");
-      onReady(result.video_url);
+      onReady({ previewUrl: result.video_url, downloadUrl: result.video_download_url });
       setProgress("Private preview saved. It has not been published.");
     } catch (cause) {
       if (audioContext) await audioContext.close().catch(() => {});
