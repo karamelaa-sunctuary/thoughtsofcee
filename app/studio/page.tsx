@@ -111,6 +111,10 @@ export default async function CreativeStudioPage() {
                 <p className="mb-5 text-[10px] font-bold uppercase tracking-[0.25em] text-[#765D4B]">A little room to make things</p>
                 <h1 className="text-[clamp(3.5rem,8vw,7.5rem)] leading-[0.78] tracking-[-0.055em] [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">THE CREATIVE<br />SIDE OF CEE.</h1>
                 <p className="mt-7 max-w-xl text-sm leading-7 text-[#514941]">A home for the visuals, ideas and little details behind the words. Start something new, keep your brand close, and let the work grow at its own pace.</p>
+                <div className="mt-6 flex flex-wrap gap-2">
+                  {["Letters I Never Sent","Days Between","Things I Learned Slowly","Love & Loss","Reflections","Becoming"].map((name,index)=><span key={name} className={`border px-3 py-2 text-[9px] font-semibold uppercase tracking-[.1em] ${index===0?"border-[#765D4B] bg-[#765D4B] text-[#F5F0E9]":"border-[#CFC4B7] bg-[#F5F0E9] text-[#514941]"}`}>{name}</span>)}
+                </div>
+                <a href="/studio/creative-guide" className="mt-5 inline-flex items-center gap-2 text-[9px] font-bold uppercase tracking-[.16em] text-[#765D4B] underline underline-offset-4">Explore the creative universe <ArrowUpRight size={13}/></a>
               </div>
               <a href="#create" className="inline-flex w-fit items-center gap-3 bg-black px-6 py-4 text-[10px] font-bold uppercase tracking-[0.17em] transition hover:bg-[#765D4B]" style={{ color: "#EAE4DB" }}>Create something <ArrowUpRight size={15} /></a>
             </div>
@@ -123,7 +127,7 @@ export default async function CreativeStudioPage() {
               <div className="grid gap-px border border-[#CFC4B7] bg-[#CFC4B7] sm:grid-cols-2 2xl:grid-cols-4">
                 {tools.map((tool) => {
                   const Icon = tool.icon;
-                  return <a key={tool.title} href={tool.title === "Create a design" ? "/studio/create" : tool.title === "AI Studio" ? "/studio/agents" : tool.title === "Planning Room" ? "/studio/planning" : tool.title === "Media Library" ? "/studio/assets" : "#coming-next"} className="group min-h-[190px] bg-[#F5F0E9] p-6 transition hover:bg-white">
+                  return <a key={tool.title} href={tool.title === "Create a design" ? "/studio/create" : tool.title === "AI Studio" ? "/studio/agents" : tool.title === "Planning Room" ? "/studio/planning" : tool.title === "Media Library" ? "/studio/assets" : "#coming-next"} className="group min-h-[190px] bg-[#F5F0E9] p-6 transition duration-300 hover:-translate-y-1 hover:bg-white hover:shadow-lg">
                     <div className="flex items-start justify-between"><Icon size={20} strokeWidth={1.5} /><span className="text-[8px] uppercase tracking-[0.18em] text-[#8A7A6B]">{tool.tag}</span></div>
                     <h3 className="mt-9 text-2xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">{tool.title}</h3>
                     <p className="mt-2 max-w-[240px] text-xs leading-6 text-[#6B625A]">{tool.detail}</p>
@@ -142,7 +146,7 @@ export default async function CreativeStudioPage() {
             <section id="formats" className="pt-12">
               <div className="mb-5"><p className="text-[9px] uppercase tracking-[0.2em] text-[#765D4B]">Choose a starting point</p><h2 className="mt-2 text-3xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">START WITH A FORMAT</h2></div>
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {formats.map((format, index) => <a href="/studio/create" key={format.name} className="block border border-[#CFC4B7] bg-[#F5F0E9] p-5 transition hover:border-black">
+                {formats.map((format, index) => <a href="/studio/create" key={format.name} className="block border border-[#CFC4B7] bg-[#F5F0E9] p-5 transition duration-300 hover:-translate-y-1 hover:border-[#765D4B] hover:shadow-md">
                   <div className="mb-5 flex h-28 items-center justify-center bg-[#EAE4DB]">
                     <div className={`flex items-center justify-center border border-[#765D4B]/50 bg-[#EAE4DB] ${index === 0 ? "h-20 w-14" : index === 1 ? "h-24 w-12" : index === 2 ? "h-20 w-20" : "h-24 w-16"}`}>
                       <span className="text-[8px] uppercase tracking-[0.12em] text-[#765D4B]">TOC</span>
