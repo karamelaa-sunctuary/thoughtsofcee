@@ -48,15 +48,14 @@ export default async function FounderCreativeGuidePage() {
         </article>
       </section>
       <section className="mt-10">
-        <p className="text-[9px] font-bold uppercase tracking-[.18em] text-[#765D4B]">Three production formats</p>
-        <h2 className="mt-2 text-3xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">CHOOSE THE STORY SHAPE.</h2>
+        <p className="text-[9px] font-bold uppercase tracking-[.18em] text-[#765D4B]">Creative formats & outputs</p>
+        <h2 className="mt-2 text-3xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">THE FULL CONTENT ECOSYSTEM.</h2>
         <div className="mt-5 grid gap-4 lg:grid-cols-3">
           {CREATIVE_FORMAT_PROFILES.map(profile => <article key={profile.id} className="border border-[#CFC4B7] bg-[#F5F0E9] p-5">
             <p className="text-[9px] font-bold uppercase tracking-[.15em] text-[#765D4B]">{profile.id.replaceAll("_"," ")}</p>
             <h3 className="mt-2 text-2xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">{profile.name}</h3>
             <p className="mt-3 text-sm leading-6 text-[#514941]">{profile.purpose}</p>
-            <p className="mt-4 text-[9px] font-bold uppercase tracking-wider text-[#765D4B]">Duration guide</p>
-            <p className="mt-1 text-sm font-semibold">{profile.defaultDurationSeconds.min}–{profile.defaultDurationSeconds.max} seconds</p>
+            {profile.defaultDurationSeconds.max > 0 && <><p className="mt-4 text-[9px] font-bold uppercase tracking-wider text-[#765D4B]">Duration guide</p><p className="mt-1 text-sm font-semibold">{profile.defaultDurationSeconds.min}–{profile.defaultDurationSeconds.max} seconds</p></>}
             <ul className="mt-4 space-y-2 text-xs leading-5 text-[#514941]">{profile.storyShape.map(item => <li key={item}>• {item}</li>)}</ul>
             <p className="mt-4 border-t border-[#CFC4B7] pt-3 text-xs leading-5 text-[#765D4B]">{profile.dialoguePresentation}</p>
           </article>)}
