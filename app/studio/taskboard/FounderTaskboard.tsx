@@ -35,7 +35,7 @@ export default function FounderTaskboard() {
       const endpoints = [
         "/api/studio/departments/tasks",
         "/api/studio/departments/memory?status=draft",
-        "/api/studio/departments/instructions?scope=global",
+        "/api/studio/departments/instructions",
         "/api/studio/production/review",
         "/api/studio/production/founder-review",
       ];
