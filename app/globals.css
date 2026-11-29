@@ -563,3 +563,7 @@ nav {
 [data-studio-theme] .studio-dark-surface p,
 [data-studio-theme] .studio-dark-surface a,
 [data-studio-theme] .studio-dark-surface span { color: var(--studio-paper) !important; }
+
+[data-studio-theme] [class~="text-black"],
+[data-studio-theme] [class*="text-[#000000]"],
+[data-studio-theme] [class*="text-[#171411]"] { color: var(--studio-ink) !important; }
