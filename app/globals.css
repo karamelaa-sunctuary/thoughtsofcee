@@ -567,3 +567,18 @@ nav {
 [data-studio-theme] [class~="text-black"],
 [data-studio-theme] [class*="text-[#000000]"],
 [data-studio-theme] [class*="text-[#171411]"] { color: var(--studio-ink) !important; }
+
+
+/* Dark editorial surfaces must win over global/theme text utility rules. */
+.studio-dark-surface,
+.studio-dark-surface :where(h1,h2,h3,h4,h5,h6,p,a,span,label,li,dt,dd,strong,em) {
+  color: #EAE4DB !important;
+}
+.studio-dark-surface :where(.studio-muted-text) { color: #D1B9A2 !important; }
+[data-studio-theme] .studio-dark-surface,
+[data-studio-theme] .studio-dark-surface :where(h1,h2,h3,h4,h5,h6,p,a,span,label,li,dt,dd,strong,em) {
+  color: var(--studio-paper, #EAE4DB) !important;
+}
+[data-studio-theme] .studio-dark-surface :where(.studio-muted-text) {
+  color: #D1B9A2 !important;
+}
