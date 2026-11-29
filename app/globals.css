@@ -657,3 +657,14 @@ nav {
 @media (max-width: 640px) {
   .studio-mobile-nav a { padding:8px 10px; font-size:9px; }
 }
+
+.studio-content-team :where(section,form,article) { border-radius:16px; }
+.studio-content-team :where(input,textarea,select) {
+  border-radius:10px; min-height:42px; outline-offset:2px;
+}
+.studio-content-team :where(button) { border-radius:10px; }
+.studio-content-team :where(button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible) {
+  outline:2px solid #765D4B;
+}
+.studio-app-content :where(input,textarea,select) { border-radius:10px; }
+.studio-app-content :where(button:not([class*="rounded-full"])) { border-radius:10px; }
