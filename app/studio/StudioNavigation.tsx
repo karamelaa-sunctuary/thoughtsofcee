@@ -79,7 +79,6 @@ export default function StudioNavigation() {
       <nav className="studio-global-nav__links">
         {primary.map(renderLink)}
         {groups.map((group) => {
-          const expanded = group.items.some((item) => isActive(pathname, item.href));
           return <section className="studio-nav-group" key={group.label}>
             <p className="studio-nav-group__label">{group.label}</p>
             {group.items.map(renderLink)}
