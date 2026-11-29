@@ -110,7 +110,7 @@ export default function ProjectsBoard() {
     {error && <p role="alert" className="mt-6 border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
     {notice && <p role="status" className="mt-6 border border-[#B9AA9A] bg-[#F5F0E9] p-3 text-sm text-[#514941]">{notice}</p>}
 
-    {!hasFoundingSet && <section className="mt-9 flex flex-col justify-between gap-5 border border-[#CFC4B7] bg-[#292522] p-6 text-[#EAE4DB] sm:flex-row sm:items-center">
+    {!hasFoundingSet && <section className="studio-dark-surface studio-panel mt-9 flex flex-col justify-between gap-5 bg-[#292522] p-6 text-[#EAE4DB] sm:flex-row sm:items-center">
       <div className="flex items-start gap-4"><Sparkles size={22} className="mt-1 shrink-0"/><div><p className="text-[9px] font-bold uppercase tracking-[.2em] text-[#D1B9A2]">The founder's first portfolio</p><h2 className="mt-2 text-2xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">ADD OUR FOUR FOUNDING PROJECTS</h2><p className="mt-2 max-w-2xl text-xs leading-6 text-[#E0D7CD]">Create Thoughts of Cee, Karamelaa AI, The Dream Farm and Family Wealth & Legacy with their initial briefs and department tags.</p></div></div>
       <button onClick={() => void seedFoundingProjects()} disabled={busy || loading} className="shrink-0 bg-[#EAE4DB] px-5 py-3 text-[10px] font-bold uppercase tracking-[.14em] text-black disabled:opacity-50">{busy ? "Adding..." : "Add founding projects"}</button>
     </section>}
@@ -120,8 +120,8 @@ export default function ProjectsBoard() {
       {loading ? <p className="border border-[#CFC4B7] bg-[#F5F0E9] p-8 text-sm text-[#765D4B]">Loading your projects...</p> : projects.length === 0 ? <div className="border border-dashed border-[#B9AA9A] bg-[#F5F0E9] p-10 text-center"><FolderKanban size={28} className="mx-auto text-[#765D4B]"/><p className="mt-4 text-sm font-semibold">Your project portfolio is ready for its first entry.</p><p className="mt-2 text-xs text-[#765D4B]">Add the four founding projects above or create a project below.</p></div> : <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">{projects.map((project, index) => {
         const palettes = ["bg-[#D8C9B8] text-[#292522]", "bg-[#292522] text-[#EAE4DB]", "bg-[#B8A18D] text-[#171411]", "bg-[#E1D8CE] text-[#292522]"];
         const palette = palettes[index % palettes.length];
-        return <article key={project.id} className="group overflow-hidden border border-[#CFC4B7] bg-[#F5F0E9] transition hover:-translate-y-1 hover:shadow-lg">
-          <div className={`relative flex min-h-[230px] flex-col justify-between overflow-hidden p-6 ${palette}`}>
+        return <article key={project.id} className="studio-card group overflow-hidden bg-[#F5F0E9] transition hover:-translate-y-1 hover:shadow-lg">
+          <div className={`relative flex min-h-[230px] flex-col justify-between overflow-hidden rounded-t-[14px] p-6 ${palette} ${index % 4 === 1 ? "studio-dark-surface" : ""}`}>
             <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full border border-current opacity-20"/><div className="absolute -bottom-20 -left-12 h-56 w-56 rounded-full border border-current opacity-20"/>
             <div className="relative flex items-start justify-between gap-4"><span className="text-[8px] font-bold uppercase tracking-[.2em] opacity-70">THOUGHTS OF CEE · PROJECT {String(index + 1).padStart(2, "0")}</span><span className="border border-current/40 px-2 py-1 text-[8px] uppercase tracking-[.12em]">{statusLabels[project.status]}</span></div>
             <div className="relative"><h3 className="max-w-[320px] font-serif text-[clamp(2rem,4vw,3rem)] italic leading-[.92]">{project.title}</h3><p className="mt-4 text-[8px] font-bold uppercase tracking-[.18em] opacity-70">{project.project_type.replaceAll("_", " ")}</p></div>
