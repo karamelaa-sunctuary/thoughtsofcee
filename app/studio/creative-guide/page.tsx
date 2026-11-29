@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { FOUNDER_CREATIVE_GUIDE, CREATIVE_FORMAT_PROFILES } from "@/lib/studio/creative-format-guide";
+import { FOUNDER_CREATIVE_GUIDE, CREATIVE_FORMAT_PROFILES, THOUGHTS_OF_CEE_CONTENT_TAXONOMY } from "@/lib/studio/creative-format-guide";
 
 function safeMatch(a: string, b: string) {
   const left = Buffer.from(a); const right = Buffer.from(b);
@@ -26,6 +26,23 @@ export default async function FounderCreativeGuidePage() {
       <p className="text-[10px] font-bold uppercase tracking-[.22em] text-[#765D4B]">Your permanent creative rules</p>
       <h1 className="mt-4 text-5xl leading-[.9] [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif] sm:text-7xl">MAKE IT<br/>FEEL LIKE CEE.</h1>
       <p className="mt-6 max-w-2xl text-sm leading-7 text-[#514941]">The shared creative standard for every Thoughts of Cee production. These rules guide format selection, writing, visual production, editing and Founder review.</p>
+      <section className="mt-10">
+        <p className="text-[9px] font-bold uppercase tracking-[.18em] text-[#765D4B]">Editorial architecture · verified from the writing library</p>
+        <h2 className="mt-2 text-3xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">THE THOUGHTS OF CEE UNIVERSE.</h2>
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-[#514941]">Categories, recurring series, creative formats and platform outputs are separate layers. A single story can belong to an editorial category and be adapted into several formats.</p>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {THOUGHTS_OF_CEE_CONTENT_TAXONOMY.editorialCategories.map((category,index) => <article key={category.id} className="border border-[#CFC4B7] bg-[#F5F0E9] p-5">
+            <p className="text-[9px] font-bold uppercase tracking-[.15em] text-[#765D4B]">0{index+1} · Editorial category</p>
+            <h3 className="mt-2 text-xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">{category.name}</h3>
+            <p className="mt-2 text-xs leading-5 text-[#514941]">{category.description}</p>
+          </article>)}
+        </div>
+        <div className="mt-4 border border-[#CFC4B7] bg-[#292522] p-5 text-[#EAE4DB]">
+          <p className="text-[9px] font-bold uppercase tracking-[.15em] text-[#D1B9A2]">Recurring series and features</p>
+          <div className="mt-3 flex flex-wrap gap-2">{THOUGHTS_OF_CEE_CONTENT_TAXONOMY.recurringSeries.map(series=><span key={series.name} className="border border-[#8B6F5C] px-3 py-2 text-xs">{series.name}</span>)}</div>
+          <p className="mt-4 text-xs leading-5 text-[#E0D7CD]">{THOUGHTS_OF_CEE_CONTENT_TAXONOMY.rule}</p>
+        </div>
+      </section>
       <section className="mt-10 grid gap-4 md:grid-cols-2">
         <article className="border border-[#CFC4B7] bg-[#F5F0E9] p-5">
           <p className="text-[9px] font-bold uppercase tracking-[.18em] text-[#765D4B]">Founder direction</p>
