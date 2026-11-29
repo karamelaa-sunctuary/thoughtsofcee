@@ -785,3 +785,24 @@ nav {
   .studio-mobile-nav { gap: 5px; padding: 8px 9px; }
   .studio-mobile-nav > a, .studio-mobile-nav__group > button { min-height: 34px; padding: 7px 9px; font-size: 9px; }
 }
+
+
+/* Final Founder Studio type system: upright editorial typography and true black ink. */
+[data-studio-theme] .studio-app-content .italic,
+[data-studio-theme] .studio-app-content em,
+[data-studio-theme] .studio-app-content i:not([class*="lucide"]) {
+  font-style: normal !important;
+}
+[data-studio-theme] .studio-app-content :where(p,span,small,label,li,a,button,dt,dd) {
+  color: #000000;
+}
+[data-studio-theme] .studio-app-content :where([class*="text-[#514941]"],[class*="text-[#62584F]"],[class*="text-[#6B625A]"],[class*="text-[#765D4B]"],[class*="text-[#8A7A6B]"],[class*="text-[#927D6B]"],[class*="text-[#75685D]"]) {
+  color: #000000 !important;
+}
+[data-studio-theme] .studio-app-content .studio-dark-surface,
+[data-studio-theme] .studio-app-content .studio-dark-surface :where(h1,h2,h3,h4,h5,h6,p,a,span,label,li,dt,dd,strong,em,small,button) {
+  color: #EAE4DB !important;
+}
+[data-studio-theme] .studio-app-content .studio-dark-surface :where([class*="text-[#D1B9A2]"],[class*="text-[#E0D7CD]"]) {
+  color: #EAE4DB !important;
+}
