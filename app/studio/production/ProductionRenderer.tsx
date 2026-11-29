@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { FOUNDER_CREATIVE_GUIDE } from "@/lib/studio/creative-format-guide";
 
 type Word = { text: string; start: number; end: number };
 type Slide = { slide_number: number; dialogue: string; on_image_text: string; artwork_url: string | null; artwork_name: string };
@@ -106,7 +107,7 @@ export default function ProductionRenderer({ slides, karAudioUrl, miniAudioUrl, 
       });
       if (scenes.some(scene => !scene.segment)) { const failed = scenes.filter(scene => !scene.segment).map(scene => `Scene ${scene.slide.slide_number} (${scene.speaker})`).join(", "); throw new Error(`Voice timing could not be aligned for: ${failed}. Check that the approved dialogue matches the private voice tracks.`); }
 
-      const width = 1080, height = 1920, fps = 30;
+      const { width, height, frameRate: fps } = FOUNDER_CREATIVE_GUIDE.technicalStandard;
       const canvas = document.createElement("canvas"); canvas.width = width; canvas.height = height;
       const ctx = canvas.getContext("2d"); if (!ctx) throw new Error("Canvas rendering is unavailable in this browser.");
       const canvasStream = canvas.captureStream(fps);
@@ -139,21 +140,30 @@ export default function ProductionRenderer({ slides, karAudioUrl, miniAudioUrl, 
         const scale = 1.015 + Math.min(0.035, local / Math.max(1, scene.duration) * 0.035);
         drawCover(ctx!, scene.image, width, height, scale);
         const fade = Math.min(1, local / 0.35, (scene.duration - local) / 0.35);
-        ctx!.fillStyle = "rgba(0,0,0,0.28)"; ctx!.fillRect(0, 0, width, height);
-        ctx!.fillStyle = "rgba(0,0,0,0.48)"; ctx!.fillRect(72, 1420, 936, 390);
-        ctx!.textAlign = "left"; ctx!.fillStyle = "#EAE4DB"; ctx!.globalAlpha = Math.max(0, fade);
-        ctx!.font = "bold 30px Arial"; ctx!.fillText(scene.speaker === "mini" ? "MINI KAR" : "KAR", 120, 1500);
-        const activeWords = scene.segment!.words.filter(word => elapsed >= scene.start + word.start - scene.segment!.start);
-        const visible = activeWords.slice(-7).map(word => word.text).join(" ");
-        ctx!.font = "bold 48px Arial";
-        const lines = wrapText(ctx!, visible, 840);
-        lines.slice(-3).forEach((line, i) => ctx!.fillText(line, 120, 1600 + i * 62));
+        // Founder format: cinematic artwork with restrained editorial text integrated into the scene.
+        ctx!.fillStyle = "rgba(0,0,0,0.18)"; ctx!.fillRect(0, 0, width, height);
+        ctx!.globalAlpha = Math.max(0, fade);
+        ctx!.textAlign = "left";
+        ctx!.shadowColor = "rgba(0,0,0,0.82)";
+        ctx!.shadowBlur = 18;
+        ctx!.shadowOffsetY = 3;
+        ctx!.fillStyle = "#EAE4DB";
+        ctx!.font = "bold 25px Arial";
+        ctx!.fillText(scene.speaker === "mini" ? "MINI KAR" : "KAR", 96, 1120);
         if (scene.slide.on_image_text) {
-          ctx!.globalAlpha = 0.9; ctx!.font = "italic 30px Georgia";
-          ctx!.fillText(scene.slide.on_image_text.slice(0, 72), 120, 1740);
+          ctx!.font = "italic 31px Georgia";
+          const statementLines = wrapText(ctx!, scene.slide.on_image_text, 760).slice(0, 2);
+          statementLines.forEach((line, i) => ctx!.fillText(line, 96, 1180 + i * 42));
         }
+        const activeWords = scene.segment!.words.filter(word => elapsed >= scene.start + word.start - scene.segment!.start);
+        const visible = activeWords.slice(-8).map(word => word.text).join(" ");
+        ctx!.font = "bold 48px Arial";
+        const lines = wrapText(ctx!, visible, 760).slice(-3);
+        lines.forEach((line, i) => ctx!.fillText(line, 96, 1320 + i * 62));
+        ctx!.shadowBlur = 0;
+        ctx!.shadowOffsetY = 0;
         ctx!.globalAlpha = 1;
-        ctx!.fillStyle = "#EAE4DB"; ctx!.font = "bold 22px Arial"; ctx!.fillText("THOUGHTS OF CEE", 72, 100);
+        ctx!.fillStyle = "#EAE4DB"; ctx!.font = "bold 20px Arial"; ctx!.fillText("THOUGHTS OF CEE", 72, 100);
         if (elapsed < timeline) requestAnimationFrame(frame);
       }
       function wrapText(context: CanvasRenderingContext2D, text: string, maxWidth: number) {
@@ -203,6 +213,6 @@ export default function ProductionRenderer({ slides, karAudioUrl, miniAudioUrl, 
     </button>
     {progress && <p className="mt-3 text-xs text-[#514941]" role="status">{progress}</p>}
     {error && <p className="mt-3 text-sm text-red-800" role="alert">{error}</p>}
-    <p className="mt-3 text-[10px] leading-5 text-[#6B625A]">Six approved duo artworks · 1080×1920 · 30 fps · WebM · no paid render service or new voice generation</p>
+    <p className="mt-3 text-[10px] leading-5 text-[#6B625A]">Founder hybrid cinematic/editorial format · 1080×1920 · 30 fps · private WebM preview · no paid generation</p>
   </div>;
 }
