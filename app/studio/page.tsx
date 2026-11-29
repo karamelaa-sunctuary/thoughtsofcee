@@ -49,7 +49,8 @@ export default async function CreativeStudioPage() {
         </div>)}
         <div className="mt-auto border-t border-[#CFC4B7] pt-5">
           <a href="/studio/creative-guide" className="flex items-center gap-3 py-2 text-[11px] text-[#62584F]"><BookOpen size={15}/> Brand & creative guide</a>
-          <a href="/studio/identity" className="flex items-center gap-3 py-2 text-[11px] text-[#62584F]"><Settings2 size={15}/> Studio identity</a>
+          <a href="/studio/brand" className="flex items-center gap-3 py-2 text-[11px] text-[#62584F]"><Settings2 size={15}/> Brand & appearance</a>
+          <a href="/studio/identity" className="flex items-center gap-3 py-2 text-[11px] text-[#62584F]"><Settings2 size={15}/> Founder identity & security</a>
           <form action={endStudioSession} className="mt-5"><button className="text-[9px] font-bold uppercase tracking-[.16em] text-[#765D4B]">Lock the house ↗</button></form>
         </div>
       </aside>
