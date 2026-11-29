@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ArrowUpRight, BookOpen, CheckCircle2, Clock3, FolderOpen, Image as ImageIcon, Layers3, ListTodo, Plus, Settings2, Sparkles, WandSparkles } from "lucide-react";
+import StudioBrand from "./StudioBrand";
 
 async function endStudioSession() {
   "use server";
@@ -39,8 +40,8 @@ export default async function CreativeStudioPage() {
   return <main className="min-h-screen bg-[#EAE4DB] text-[#292522]">
     <div className="flex min-h-screen">
       <aside className="hidden w-[252px] shrink-0 flex-col border-r border-[#CFC4B7] bg-[#E4DDD3] px-6 py-7 lg:flex">
-        <a href="/" className="text-[12px] font-black uppercase tracking-[.2em]">Thoughts of Cee</a>
-        <p className="mt-1 font-serif text-[15px] italic text-[#765D4B]">The creative house</p>
+        <StudioBrand className="mb-1" />
+        <p className="font-serif text-[15px] italic text-[#765D4B]">The creative house</p>
         <div className="my-8 h-px bg-[#CFC4B7]" />
         {navGroups.map(group => <div key={group.label} className="mb-7">
           <p className="mb-3 text-[9px] font-bold tracking-[.2em] text-[#927D6B]">{group.label}</p>
@@ -55,12 +56,12 @@ export default async function CreativeStudioPage() {
 
       <section className="min-w-0 flex-1">
         <header className="flex items-center justify-between border-b border-[#CFC4B7] px-5 py-4 sm:px-9">
-          <div><p className="text-[9px] uppercase tracking-[.2em] text-[#765D4B]">Thoughts of Cee <span className="mx-1">/</span> Founder Studio</p><p className="mt-1 font-serif text-sm italic text-[#76695E]">A little room to make something meaningful.</p></div>
+          <div className="flex items-center gap-4"><StudioBrand compact /><span className="hidden h-8 w-px bg-[#CFC4B7] sm:block"/><p className="hidden font-serif text-sm italic text-[#76695E] sm:block">A little room to make something meaningful.</p></div>
           <div className="flex items-center gap-3"><span className="hidden border border-[#CFC4B7] px-3 py-2 text-[9px] uppercase tracking-[.12em] text-[#765D4B] sm:inline">Private workspace</span><form action={endStudioSession}><button className="border border-[#CFC4B7] px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em] hover:border-black">Lock</button></form></div>
         </header>
 
         <div className="mx-auto max-w-[1480px] px-5 py-8 sm:px-9 sm:py-11">
-          <section className="relative overflow-hidden border border-[#CFC4B7] bg-[#F5F0E9]">
+          <section className="studio-panel relative overflow-hidden bg-[#F5F0E9]">
             <div className="grid min-h-[360px] lg:grid-cols-[1.2fr_.8fr]">
               <div className="flex flex-col justify-between p-7 sm:p-10 lg:p-12">
                 <div><p className="text-[9px] font-bold uppercase tracking-[.24em] text-[#765D4B]">THE FOUNDER'S CREATIVE HOUSE</p><h1 className="mt-7 max-w-[760px] text-[clamp(3.8rem,8vw,7.8rem)] leading-[.78] tracking-[-.055em] [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">MAKE ROOM<br/>FOR THE<br/><span className="text-[#765D4B]">MEANINGFUL.</span></h1><p className="mt-7 max-w-lg font-serif text-[18px] italic leading-7 text-[#6B625A]">A home for the stories, images and little details that bring Thoughts of Cee to life.</p></div>
@@ -80,16 +81,16 @@ export default async function CreativeStudioPage() {
           <section className="py-10">
             <div className="mb-5 flex items-end justify-between"><div><p className="text-[9px] font-bold uppercase tracking-[.2em] text-[#765D4B]">A good place to pick up</p><h2 className="mt-2 text-3xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">THE WORKROOM</h2></div><span className="hidden font-serif text-sm italic text-[#76695E] sm:block">Everything has its place.</span></div>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <a href="/studio/content-team" className="group border border-[#CFC4B7] bg-[#F5F0E9] p-5 transition hover:-translate-y-1 hover:shadow-md"><WandSparkles size={19} strokeWidth={1.5}/><p className="mt-7 text-[9px] uppercase tracking-[.18em] text-[#765D4B]">01 / Shape the words</p><h3 className="mt-2 text-2xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">CONTENT TEAM</h3><p className="mt-2 text-xs leading-5 text-[#6B625A]">Work through the story and creative direction.</p><span className="mt-5 inline-flex items-center gap-2 text-[9px] font-bold uppercase tracking-wider">Enter the room <ArrowUpRight size={12}/></span></a>
+              <a href="/studio/content-team" className="studio-card group bg-[#F5F0E9] p-5 transition hover:-translate-y-1 hover:shadow-md"><WandSparkles size={19} strokeWidth={1.5}/><p className="mt-7 text-[9px] uppercase tracking-[.18em] text-[#765D4B]">01 / Shape the words</p><h3 className="mt-2 text-2xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">CONTENT TEAM</h3><p className="mt-2 text-xs leading-5 text-[#6B625A]">Work through the story and creative direction.</p><span className="mt-5 inline-flex items-center gap-2 text-[9px] font-bold uppercase tracking-wider">Enter the room <ArrowUpRight size={12}/></span></a>
               <a href="/studio/assets" className="group border border-[#CFC4B7] bg-[#F5F0E9] p-5 transition hover:-translate-y-1 hover:shadow-md"><ImageIcon size={19} strokeWidth={1.5}/><p className="mt-7 text-[9px] uppercase tracking-[.18em] text-[#765D4B]">02 / Gather the pieces</p><h3 className="mt-2 text-2xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">CREATIVE LIBRARY</h3><p className="mt-2 text-xs leading-5 text-[#6B625A]">Your artwork, characters, voices and references.</p><span className="mt-5 inline-flex items-center gap-2 text-[9px] font-bold uppercase tracking-wider">Open the library <ArrowUpRight size={12}/></span></a>
-              <a href="/studio/production" className="group border border-[#CFC4B7] bg-[#292522] p-5 text-[#EAE4DB] transition hover:-translate-y-1 hover:bg-black hover:shadow-md"><Sparkles size={19} strokeWidth={1.5}/><p className="mt-7 text-[9px] uppercase tracking-[.18em] text-[#D1B9A2]">03 / Bring it to life</p><h3 className="mt-2 text-2xl text-[#EAE4DB] [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">PRODUCTION ROOM</h3><p className="mt-2 text-xs leading-5 text-[#E0D7CD]">Storyboard, listen and review your private film.</p><span className="mt-5 inline-flex items-center gap-2 text-[9px] font-bold uppercase tracking-wider">View production <ArrowUpRight size={12}/></span></a>
+              <a href="/studio/production" className="studio-dark-surface studio-card group bg-[#292522] p-5 text-[#EAE4DB] transition hover:-translate-y-1 hover:bg-black hover:shadow-md"><Sparkles size={19} strokeWidth={1.5}/><p className="mt-7 text-[9px] uppercase tracking-[.18em] text-[#D1B9A2]">03 / Bring it to life</p><h3 className="mt-2 text-2xl text-[#EAE4DB] [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">PRODUCTION ROOM</h3><p className="mt-2 text-xs leading-5 text-[#E0D7CD]">Storyboard, listen and review your private film.</p><span className="mt-5 inline-flex items-center gap-2 text-[9px] font-bold uppercase tracking-wider">View production <ArrowUpRight size={12}/></span></a>
               <a href="/studio/approvals" className="group border border-[#CFC4B7] bg-[#F5F0E9] p-5 transition hover:-translate-y-1 hover:shadow-md"><CheckCircle2 size={19} strokeWidth={1.5}/><p className="mt-7 text-[9px] uppercase tracking-[.18em] text-[#765D4B]">04 / Your call</p><h3 className="mt-2 text-2xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">FOUNDER APPROVALS</h3><p className="mt-2 text-xs leading-5 text-[#6B625A]">Review work and keep the final say.</p><span className="mt-5 inline-flex items-center gap-2 text-[9px] font-bold uppercase tracking-wider">Open your desk <ArrowUpRight size={12}/></span></a>
             </div>
           </section>
 
           <section className="border-t border-[#CFC4B7] py-10">
             <div className="mb-6 flex items-end justify-between"><div><p className="text-[9px] font-bold uppercase tracking-[.2em] text-[#765D4B]">The editorial universe</p><h2 className="mt-2 text-3xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">STORIES HAVE A HOME.</h2></div><a href="/studio/creative-guide" className="hidden items-center gap-2 text-[9px] font-bold uppercase tracking-wider text-[#765D4B] underline underline-offset-4 sm:flex">Creative guide <ArrowUpRight size={12}/></a></div>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{collections.map((item,index)=><a href={item.href} key={item.title} className={`group flex min-h-[235px] flex-col justify-between border border-[#CFC4B7] p-5 transition hover:-translate-y-1 hover:shadow-lg ${item.tone} ${item.ink}`}><div className="flex items-center justify-between"><span className="text-[8px] font-bold tracking-[.18em] opacity-70">{item.stamp}</span><ArrowUpRight size={14} className="transition group-hover:translate-x-1 group-hover:-translate-y-1"/></div><div><h3 className="max-w-[230px] font-serif text-[clamp(1.8rem,3vw,2.5rem)] italic leading-[.95]">{item.title}</h3><p className="mt-3 max-w-[220px] text-[10px] leading-5 opacity-75">{item.note}</p></div></a>)}</div>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{collections.map((item,index)=><a href={item.href} key={item.title} className={`studio-card group flex min-h-[235px] flex-col justify-between p-5 transition hover:-translate-y-1 hover:shadow-lg ${item.tone} ${item.ink}`}><div className="flex items-center justify-between"><span className="text-[8px] font-bold tracking-[.18em] opacity-70">{item.stamp}</span><ArrowUpRight size={14} className="transition group-hover:translate-x-1 group-hover:-translate-y-1"/></div><div><h3 className="max-w-[230px] font-serif text-[clamp(1.8rem,3vw,2.5rem)] italic leading-[.95]">{item.title}</h3><p className="mt-3 max-w-[220px] text-[10px] leading-5 opacity-75">{item.note}</p></div></a>)}</div>
           </section>
 
           <section className="grid gap-4 border-y border-[#CFC4B7] py-8 md:grid-cols-[1fr_auto] md:items-center">
