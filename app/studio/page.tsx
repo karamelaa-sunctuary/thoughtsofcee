@@ -41,7 +41,7 @@ export default async function CreativeStudioPage() {
     <div className="flex min-h-screen">
       <aside className="hidden w-[252px] shrink-0 flex-col border-r border-[#CFC4B7] bg-[#E4DDD3] px-6 py-7 lg:flex">
         <StudioBrand className="mb-1" />
-        <p className="font-serif text-[15px] italic text-[#765D4B]">The creative house</p>
+        <p className="text-[10px] font-semibold uppercase tracking-[.18em] text-black">THE CREATIVE HOUSE</p>
         <div className="my-8 h-px bg-[#CFC4B7]" />
         {navGroups.map(group => <div key={group.label} className="mb-7">
           <p className="mb-3 text-[9px] font-bold tracking-[.2em] text-[#927D6B]">{group.label}</p>
@@ -57,7 +57,7 @@ export default async function CreativeStudioPage() {
 
       <section className="min-w-0 flex-1">
         <header className="flex items-center justify-between border-b border-[#CFC4B7] px-5 py-4 sm:px-9">
-          <div className="flex items-center gap-4"><span className="text-[9px] font-bold uppercase tracking-[.2em] text-[#765D4B]">FOUNDER STUDIO</span><span className="hidden h-8 w-px bg-[#CFC4B7] sm:block"/><p className="hidden font-serif text-sm italic text-[#76695E] sm:block">A little room to make something meaningful.</p></div>
+          <div className="flex items-center gap-4"><span className="text-[9px] font-bold uppercase tracking-[.2em] text-[#765D4B]">FOUNDER STUDIO</span><span className="hidden h-8 w-px bg-[#CFC4B7] sm:block"/><p className="hidden text-sm font-medium text-black sm:block">A little room to make something meaningful.</p></div>
           <div className="flex items-center gap-3"><span className="hidden border border-[#CFC4B7] px-3 py-2 text-[9px] uppercase tracking-[.12em] text-[#765D4B] sm:inline">Private workspace</span><form action={endStudioSession}><button className="border border-[#CFC4B7] px-3 py-2 text-[9px] font-bold uppercase tracking-[.12em] hover:border-black">Lock</button></form></div>
         </header>
 
@@ -65,7 +65,7 @@ export default async function CreativeStudioPage() {
           <section className="studio-panel relative overflow-hidden bg-[#F5F0E9]">
             <div className="grid min-h-[360px] lg:grid-cols-[1.2fr_.8fr]">
               <div className="flex flex-col justify-between p-7 sm:p-10 lg:p-12">
-                <div><p className="text-[9px] font-bold uppercase tracking-[.24em] text-[#765D4B]">THE FOUNDER'S CREATIVE HOUSE</p><h1 className="mt-7 max-w-[760px] text-[clamp(3.8rem,8vw,7.8rem)] leading-[.78] tracking-[-.055em] [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">MAKE ROOM<br/>FOR THE<br/><span className="text-[#765D4B]">MEANINGFUL.</span></h1><p className="mt-7 max-w-lg font-serif text-[18px] italic leading-7 text-[#6B625A]">A home for the stories, images and little details that bring Thoughts of Cee to life.</p></div>
+                <div><p className="text-[9px] font-bold uppercase tracking-[.24em] text-[#765D4B]">THE FOUNDER'S CREATIVE HOUSE</p><h1 className="mt-7 max-w-[760px] text-[clamp(3.8rem,8vw,7.8rem)] leading-[.78] tracking-[-.055em] [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">MAKE ROOM<br/>FOR THE<br/><span className="text-[#765D4B]">MEANINGFUL.</span></h1><p className="mt-7 max-w-lg text-[16px] font-medium leading-7 text-black">A home for the stories, images and little details that bring Thoughts of Cee to life.</p></div>
                 <div className="mt-8 flex flex-wrap items-center gap-3"><a href="/studio/our-room" className="inline-flex items-center gap-3 rounded-lg bg-[#765D4B] px-5 py-3.5 text-[10px] font-bold uppercase tracking-[.15em] text-[#F5F0E9] transition hover:bg-[#292522]">Come into Our Room <MessageCircle size={14}/></a><a href="/studio/brief" className="inline-flex items-center gap-3 bg-[#292522] px-5 py-3.5 text-[10px] font-bold uppercase tracking-[.15em] transition hover:bg-[#765D4B]" style={{ color: "#F5F0E9" }}>Begin a new story <ArrowUpRight size={14}/></a><a href="/studio/projects" className="inline-flex items-center gap-2 border border-[#CFC4B7] px-5 py-3.5 text-[10px] font-bold uppercase tracking-[.15em] hover:border-black">Explore projects <ArrowUpRight size={13}/></a></div>
               </div>
               <div className="relative hidden min-h-[360px] items-center justify-center overflow-hidden bg-[#D8C9B8] p-8 lg:flex">
@@ -95,7 +95,7 @@ export default async function CreativeStudioPage() {
           </section>
 
           <section className="grid gap-4 border-y border-[#CFC4B7] py-8 md:grid-cols-[1fr_auto] md:items-center">
-            <div><p className="text-[9px] font-bold uppercase tracking-[.2em] text-[#765D4B]">A small reminder</p><p className="mt-2 max-w-2xl font-serif text-xl italic leading-7 text-[#514941]">The work moves at your pace. Nothing is published, and no paid creative generation is triggered, without your say-so.</p></div>
+            <div><p className="text-[9px] font-bold uppercase tracking-[.2em] text-[#765D4B]">A small reminder</p><p className="mt-2 max-w-2xl text-base font-medium leading-7 text-black">The work moves at your pace. Nothing is published, and no paid creative generation is triggered, without your say-so.</p></div>
             <a href="/studio/brief" className="inline-flex w-fit items-center gap-2 border border-[#292522] px-4 py-3 text-[9px] font-bold uppercase tracking-[.14em] hover:bg-[#292522] hover:text-[#F5F0E9]">Start with a brief <ArrowUpRight size={13}/></a>
           </section>
           <footer className="flex flex-wrap justify-between gap-3 py-6 text-[9px] uppercase tracking-[.16em] text-[#8A7A6B]"><span>Thoughts of Cee · The Creative House</span><span>Where feelings become words.</span></footer>
