@@ -166,6 +166,8 @@ export async function GET() {
     aspect_ratio: "9:16",
     video_url: videoUrl,
     video_status: String(job.manifest?.video?.status || "not_assembled"),
+    founder_review_status: String(job.manifest?.founder_review?.status || "awaiting_review"),
+    founder_review_note: String(job.manifest?.founder_review?.note || ""),
     status: "rendered_private",
     audio_url: audio.data.signedUrl,
     duration_seconds: Math.max(0, ...((alignment.character_end_times_seconds || []).map((n: number) => Number(n) || 0))),
