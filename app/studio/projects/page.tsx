@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import StudioBrand from "../StudioBrand";
 import ProjectsBoard from "./ProjectsBoard";
 
 function safeMatch(a: string, b: string) {
@@ -21,10 +22,7 @@ export default async function StudioProjectsPage() {
   if (!safeMatch(token, expected)) redirect("/studio/access");
 
   return <main className="min-h-screen bg-[#EAE4DB] text-black">
-    <header className="flex items-center justify-between border-b border-[#CFC4B7] px-5 py-5 sm:px-9">
-      <Link href="/studio" className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.16em] text-[#765D4B]"><ArrowLeft size={14}/> Creative Studio</Link>
-      <span className="text-[9px] uppercase tracking-[.18em] text-[#765D4B]">Founder workspace · Projects</span>
-    </header>
+    <header className="flex items-center justify-between border-b border-[#CFC4B7] px-5 py-4 sm:px-9"><StudioBrand compact/><span className="text-[9px] uppercase tracking-[.18em] text-[#765D4B]">Founder workspace · Projects</span></header>
     <ProjectsBoard />
   </main>;
 }
