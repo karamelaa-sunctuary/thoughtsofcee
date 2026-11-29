@@ -6,7 +6,7 @@ import ProductionRenderer from "./ProductionRenderer";
 
 type Slide = { slide_number: number; dialogue: string; on_image_text: string; artwork_url: string | null; artwork_name: string };
 type Word = { text: string; start: number; end: number };
-type Review = { ok: boolean; error?: string; title: string; slides: Slide[]; aspect_ratio: string; audio_url: string; words: Word[]; mini_kar_audio_url: string | null; mini_kar_words: Word[]; video_url: string | null; video_status: string; published: boolean };
+type Review = { ok: boolean; error?: string; title: string; slides: Slide[]; aspect_ratio: string; audio_url: string; words: Word[]; mini_kar_audio_url: string | null; mini_kar_words: Word[]; video_url: string | null; video_status: string; founder_review_status: string; founder_review_note: string; published: boolean };
 
 export default function ProductionReviewWorkspace() {
   const [data, setData] = useState<Review | null>(null);
@@ -51,6 +51,10 @@ export default function ProductionReviewWorkspace() {
             <h2 className="mt-2 text-2xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">PRIVATE VIDEO PREVIEW READY.</h2>
             <video controls playsInline className="mt-5 mx-auto max-h-[75vh] w-auto max-w-full bg-black" src={data.video_url}/>
             <p className="mt-3 text-xs text-[#514941]">Saved privately in the production vault. Not published. Founder review is the next step.</p>
+            {data.founder_review_status === "revision_requested" && <>
+              <div className="mt-4 border-l-2 border-[#765D4B] pl-3"><p className="text-[9px] font-bold uppercase tracking-[.16em] text-[#765D4B]">Founder revision instructions</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6">{data.founder_review_note}</p></div>
+              <div className="mt-6 border-t border-[#CFC4B7] pt-5"><p className="text-[9px] font-bold uppercase tracking-[.16em] text-[#765D4B]">Create revised private render</p><p className="mt-2 text-sm leading-6 text-[#514941]">Use the approved storyboard, existing approved artwork and existing voice tracks. The new private render will replace the current preview while keeping publication locked.</p><ProductionRenderer slides={data.slides} karAudioUrl={data.audio_url} miniAudioUrl={data.mini_kar_audio_url} karWords={data.words || []} miniWords={data.mini_kar_words || []} onReady={(url) => setData(current => current ? { ...current, video_url: url, video_status: "rendered_private", founder_review_status: "awaiting_review", founder_review_note: "" } : current)} /></div>
+            </>}
           </> : <>
             <h2 className="mt-2 text-2xl [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">ASSEMBLE THE PRIVATE PREVIEW.</h2>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-[#514941]">The browser will use the six approved Kar + Mini Kar duo artworks directly with the existing voice tracks, use their word timings to place each scene, and save a private 9:16 WebM preview. No new voice generation, paid rendering service, or publishing.</p>
