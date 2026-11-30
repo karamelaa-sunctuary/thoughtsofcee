@@ -143,7 +143,7 @@ export async function POST(request: Request) {
       {
         method: "POST",
         headers: { "xi-api-key": apiKey, "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({ text: narration, model_id: MODEL_ID, voice_settings: { stability: 0.5, similarity_boost: 0.75 } }),
+        body: JSON.stringify({ text: narration, model_id: MODEL_ID, voice_settings: { stability: 0.38, similarity_boost: 0.8, style: 0.3, use_speaker_boost: true } }),
         cache: "no-store",
         signal: AbortSignal.timeout(90000),
       },
