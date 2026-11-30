@@ -5,7 +5,6 @@ import { getFounderContext } from "@/lib/supabase/founder";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const TASK_ID = "2ef3eab0-32fa-4e9a-8d1b-a113251e6689";
 const HARD_CHARACTER_LIMIT = 5000;
 const MODEL_ID = "eleven_multilingual_v2";
 
@@ -67,22 +66,28 @@ export async function POST(request: Request) {
   try { body = await request.json(); } catch {
     return NextResponse.json({ error: "A valid approval request is required." }, { status: 400 });
   }
-  if (body?.task_id !== TASK_ID || body?.approved !== true) {
-    return NextResponse.json({ error: "Explicit Founder approval for this exact production is required." }, { status: 403 });
+  const { data: latestJob, error: latestJobError } = await founder.supabase.from("studio_production_jobs")
+    .select("id,task_id,project_id,manifest").eq("user_id", founder.userId)
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const taskId = String(latestJob?.task_id || "");
+  if (latestJobError || !latestJob || !taskId || body?.task_id !== taskId || latestJob.manifest?.publication_status !== "private" || body?.approved !== true) {
+    return NextResponse.json({ error: "Explicit Founder approval for the latest verified private production is required." }, { status: 403 });
   }
-
+  const voiceStyle = body?.voice_style === "energetic" ? "energetic" : "reflective";
   const apiKey = process.env.ELEVENLABS_API_KEY;
-  const voiceId = process.env.ELEVENLABS_FOUNDER_VOICE_ID;
+  const voiceId = voiceStyle === "energetic"
+    ? process.env.ELEVENLABS_FOUNDER_ENERGETIC_VOICE_ID || "i1JTUHMWfawsvIufkscM"
+    : process.env.ELEVENLABS_FOUNDER_VOICE_ID;
   const rate = Number(process.env.ELEVENLABS_USD_PER_1000_CHARS);
   const hasRate = Number.isFinite(rate) && rate >= 0;
   if (!apiKey || !voiceId) return NextResponse.json({ error: "ElevenLabs key or Founder Voice ID is not configured." }, { status: 503 });
 
-  const { data: review, error: reviewError } = await founder.supabase.rpc("studio_content_review_get", { p_task_id: TASK_ID });
+  const { data: review, error: reviewError } = await founder.supabase.rpc("studio_content_review_get", { p_task_id: taskId });
   if (reviewError || !review?.task || !review?.package || review.task.status !== "approved") {
     return NextResponse.json({ error: "The approved script is unavailable or no longer approved." }, { status: 409 });
   }
   const { data: draft, error: draftError } = await founder.supabase
-    .from("website_content").select("id,status").eq("task_id", TASK_ID).maybeSingle();
+    .from("website_content").select("id,status").eq("task_id", taskId).maybeSingle();
   if (draftError || !draft || draft.status !== "draft") {
     return NextResponse.json({ error: "The private website draft is missing or is no longer private." }, { status: 409 });
   }
@@ -103,7 +108,7 @@ export async function POST(request: Request) {
   }
 
   const { data: job, error: jobError } = await founder.supabase
-    .from("studio_production_jobs").select("id,project_id,manifest").eq("task_id", TASK_ID).single();
+    .from("studio_production_jobs").select("id,project_id,manifest").eq("task_id", taskId).single();
   if (jobError || !job) return NextResponse.json({ error: "The private production job could not be found." }, { status: 404 });
 
   const subscriptionResponse = await fetch("https://api.elevenlabs.io/v1/user/subscription", {
@@ -175,7 +180,7 @@ export async function POST(request: Request) {
   const manifest = {
     ...(job.manifest || {}),
     voice: {
-      provider: "elevenlabs", voice: "Founder Voice", voice_id: voiceId, model_id: MODEL_ID,
+      provider: "elevenlabs", voice: voiceStyle === "energetic" ? "Founder Voice · Energetic" : "Founder Voice · Reflective", voice_style: voiceStyle, voice_id: voiceId, model_id: MODEL_ID,
       status: "rendered_private", character_count: characterCount, hard_limit: HARD_CHARACTER_LIMIT,
       estimated_incremental_usd: estimatedUsd, approved_cost_usd: approvedCost,
       audio_path: audioPath, captions_path: captionsPath, alignment_path: alignmentPath,
