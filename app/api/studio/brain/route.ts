@@ -182,7 +182,8 @@ export async function POST(request: Request) {
     }
   }
 
-  const messages: ChatMessage[] = [...history, { role: "user", content: userMessage }].slice(-MAX_MESSAGES);
+  const latestMessage: ChatMessage = { role: "user", content: userMessage };
+  const messages: ChatMessage[] = [...history, latestMessage].slice(-MAX_MESSAGES);
   const totalChars = messages.reduce((sum, item) => sum + item.content.length, 0);
   if (totalChars > MAX_TOTAL_CHARS) return NextResponse.json({ error: "This conversation is too long for one request. Start a new session or shorten the latest message." }, { status: 400 });
 
