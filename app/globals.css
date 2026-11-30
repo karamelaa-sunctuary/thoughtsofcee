@@ -806,3 +806,142 @@ nav {
 [data-studio-theme] .studio-app-content .studio-dark-surface :where([class*="text-[#D1B9A2]"],[class*="text-[#E0D7CD]"]) {
   color: #EAE4DB !important;
 }
+
+
+/* ========================================
+   CREATIVE STUDIO — UNIFIED WORKSPACE REDESIGN
+   Visual layer only: preserve every existing workflow and permission boundary.
+   ======================================== */
+.studio-app-content {
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 85% 0%, rgba(216,201,184,.18), transparent 34rem),
+    #EAE4DB;
+}
+.studio-app-content > main {
+  min-height: 100vh;
+  background-color: #EAE4DB;
+}
+.studio-app-content > main > header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  min-height: 64px;
+  background: rgba(234,228,219,.94);
+  backdrop-filter: blur(14px);
+  border-bottom-color: rgba(118,93,75,.22);
+}
+.studio-app-content main h1 {
+  letter-spacing: -.055em;
+  text-wrap: balance;
+}
+.studio-app-content main h2 {
+  letter-spacing: -.035em;
+}
+.studio-app-content main :where(section,article) {
+  scroll-margin-top: 90px;
+}
+.studio-app-content main :where(input,textarea,select) {
+  min-height: 44px;
+  border: 1px solid #CFC4B7;
+  background: #FBF8F3;
+  color: #211E1B;
+  padding: 10px 12px;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.studio-app-content main textarea { min-height: 110px; }
+.studio-app-content main :where(input,textarea,select):focus {
+  border-color: #765D4B;
+  outline: 2px solid rgba(118,93,75,.15);
+  outline-offset: 1px;
+}
+.studio-app-content main :where(button,a) {
+  transition: background-color .18s ease, color .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.studio-app-content main :where(button:focus-visible,a:focus-visible) {
+  outline: 2px solid #765D4B;
+  outline-offset: 3px;
+}
+.studio-app-content main :where(.border,.border-t,.border-b) {
+  border-color: rgba(118,93,75,.24);
+}
+.studio-app-content main :where([class*="bg-[#F5F0E9]"]) {
+  box-shadow: 0 1px 0 rgba(41,37,34,.025);
+}
+.studio-app-content main :where([class*="rounded-xl"],[class*="rounded-2xl"],[class*="rounded-lg"]) {
+  border-radius: 12px;
+}
+.studio-app-content main :where(table) {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.studio-app-content main :where(th) {
+  color: #765D4B;
+  font-size: 9px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.studio-app-content main :where(td,th) {
+  border-bottom: 1px solid rgba(118,93,75,.18);
+}
+.studio-global-nav {
+  width: 258px;
+  padding: 25px 16px 18px;
+  background: linear-gradient(180deg,#E8E1D7 0%,#E2DAD0 100%);
+  border-right-color: rgba(118,93,75,.2);
+}
+.studio-global-brand {
+  padding: 3px 11px 25px;
+}
+.studio-global-brand span {
+  font-size: 30px;
+  letter-spacing: -.065em;
+}
+.studio-global-nav__label {
+  margin-top: 4px;
+  color: #765D4B;
+}
+.studio-global-nav__links a {
+  min-height: 39px;
+  border-radius: 7px;
+  letter-spacing: .005em;
+}
+.studio-global-nav__links a.is-active {
+  background: #292522;
+  box-shadow: 0 5px 14px rgba(41,37,34,.12);
+}
+.studio-nav-group {
+  margin-top: 14px;
+}
+.studio-nav-group__label {
+  padding-top: 13px;
+  color: #8B725C;
+}
+.studio-global-nav__foot {
+  border-top-color: rgba(118,93,75,.22);
+}
+.studio-mobile-nav {
+  border-bottom-color: rgba(118,93,75,.22);
+  background: rgba(234,228,219,.96);
+}
+.studio-mobile-nav a,
+.studio-mobile-nav__group > button {
+  border-radius: 7px;
+}
+.studio-mobile-nav a.is-active,
+.studio-mobile-nav__group > button.is-active {
+  background: #292522;
+  border-color: #292522;
+  color: #F5F0E9;
+}
+@media (min-width: 1024px) {
+  .studio-app-shell:has(.studio-global-nav) .studio-app-content { margin-left: 258px; }
+}
+@media (max-width: 1023px) {
+  .studio-app-content main > header { top: 0; }
+}
+@media (max-width: 640px) {
+  .studio-app-content main h1 { overflow-wrap: anywhere; }
+  .studio-app-content main :where(button,a) { max-width: 100%; }
+}
