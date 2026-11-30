@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 type Slide = { slide_number:number; dialogue:string; on_image_text:string; artwork_url:string|null; artwork_name:string };
-type Review = { title:string; slides:Slide[]; audio_url:string; duration_seconds:number; video_status:string; video_url?:string|null; mini_kar_audio_url?:string|null; mini_kar_dialogue?:{slide_number:number;text:string;on_image_text?:string|null}[]; };
+type Review = { job_id:string; task_id:string; title:string; slides:Slide[]; audio_url:string|null; duration_seconds:number; voice_status:string; video_status:string; video_url?:string|null; mini_kar_audio_url?:string|null; mini_kar_dialogue?:{slide_number:number;text:string;on_image_text?:string|null}[]; };
 
 const W=1080, H=1920;
 function wrap(ctx:CanvasRenderingContext2D, text:string, max:number) {
@@ -23,7 +23,7 @@ export default function StudioVideoMaker(){
  const canvasRef=useRef<HTMLCanvasElement>(null);
  useEffect(()=>{let active=true;fetch("/api/studio/production/review",{cache:"no-store"}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||"Private production could not be loaded.");if(active){setReview(d);setHeadline(d.title||"");}}).catch(e=>active&&setError(e.message||"Could not load production.")).finally(()=>active&&setLoading(false));return()=>{active=false;};},[]);
  async function render(){
-  if(!review||!canvasRef.current)return;setRendering(true);setError("");setStatus("Preparing approved artwork…");setProgress(0);
+  if(!review||!canvasRef.current)return;if(!review.audio_url||review.voice_status!=="rendered_private"){setError("Kar’s energetic narration is not ready yet. Render it privately in Founder Voice first.");return;}setRendering(true);setError("");setStatus("Preparing approved artwork…");setProgress(0);
   let audioContext:AudioContext|undefined,stream:MediaStream|undefined,recorder:MediaRecorder|undefined;
   try{
    const slides=review.slides.filter(s=>s.artwork_url);if(!slides.length)throw new Error("No approved artwork is available in this production.");
@@ -57,7 +57,7 @@ export default function StudioVideoMaker(){
       if(elapsed>=total){resolve();return;}requestAnimationFrame(frame);
     };requestAnimationFrame(frame);
    });
-   if(audioEl){audioEl.pause();}recorder.stop();const blob=await finished;setStatus("Saving private video to Production…");const form=new FormData();form.append("video",blob,"thoughts-of-cee-preview.webm");form.append("title",headline);
+   if(audioEl){audioEl.pause();}recorder.stop();const blob=await finished;setStatus("Saving private video to Production…");const form=new FormData();form.append("video",blob,"thoughts-of-cee-preview.webm");form.append("title",headline);form.append("job_id",review.job_id);
    const saved=await fetch("/api/studio/production/video-save",{method:"POST",body:form});const data=await saved.json();if(!saved.ok)throw new Error(data.error||"Video could not be saved.");
    setPreview(data.video_url||null);setProgress(100);setStatus("Private video saved. Ready for Founder Review.");
   }catch(e){setError(e instanceof Error?e.message:"Video rendering failed.");setStatus("Rendering stopped.");}
@@ -69,11 +69,11 @@ export default function StudioVideoMaker(){
   <p className="mt-5 max-w-2xl text-sm leading-7 text-[#514941]">Turn approved production artwork and narration into a private vertical video. Rendering happens in this browser — no video-generation API.</p>
   {loading?<p className="mt-10">Loading private production…</p>:error&&!review?<p className="mt-8 text-sm text-red-800">{error}</p>:review&&<>
    <section className="mt-8 grid gap-6 md:grid-cols-[1fr_320px]"><div className="border border-[#CFC4B7] bg-[#F5F0E9] p-6">
-    <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#765D4B]">Current private production</p><h2 className="mt-2 text-2xl font-semibold">{review.title}</h2><p className="mt-2 text-xs text-[#6B625A]">{review.slides.length} scenes · {Math.round(review.duration_seconds)} sec narration available · 9:16</p>
+    <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#765D4B]">Current private production</p><h2 className="mt-2 text-2xl font-semibold">{review.title}</h2><p className="mt-2 text-xs text-[#6B625A]">{review.slides.length} scenes · {review.audio_url?`${Math.round(review.duration_seconds)} sec narration ready`:"Energetic narration pending"} · 9:16</p>
     <label className="mt-6 block text-[10px] font-bold uppercase tracking-wider text-[#765D4B]">Video headline</label><input value={headline} onChange={e=>setHeadline(e.target.value)} maxLength={52} className="mt-2 w-full border border-[#CFC4B7] bg-[#EAE4DB] p-3 text-sm"/>
     <label className="mt-5 block text-[10px] font-bold uppercase tracking-wider text-[#765D4B]">Include Kar narration</label><input type="checkbox" checked={includeVoice} onChange={e=>setIncludeVoice(e.target.checked)} className="mt-2"/> <span className="text-sm">Use existing private voice track</span>
-    <p className="mt-5 text-xs leading-5 text-[#6B625A]">Approved artwork is used as still scenes with simple editorial motion-free cuts and text overlays. Audio is mixed into the browser recording.</p>
-    <button onClick={render} disabled={rendering} className="mt-7 bg-black px-6 py-4 text-[10px] font-bold uppercase tracking-[.16em] text-[#EAE4DB] disabled:opacity-50">{rendering?"Rendering privately…":"Render private video"}</button>
+    <p className="mt-5 text-xs leading-5 text-[#6B625A]">Approved artwork is used as still scenes with simple editorial cuts and text overlays. Kar’s energetic narration is required and mixed into the browser recording. The render remains locked until the voice track is ready.</p>
+    <button onClick={render} disabled={rendering || !review.audio_url || review.voice_status!=="rendered_private"} className="mt-7 bg-black px-6 py-4 text-[10px] font-bold uppercase tracking-[.16em] text-[#EAE4DB] disabled:opacity-50">{rendering?"Rendering privately…":review.audio_url?"Render private video":"Waiting for Kar’s energetic voice"}</button>
     {rendering&&<div className="mt-4"><div className="h-2 bg-[#D8CFC5]"><div className="h-2 bg-black transition-all" style={{width:progress+"%"}}/></div><p className="mt-2 text-xs text-[#765D4B]">{status} {progress}%</p></div>}
     {!rendering&&status&&<p className="mt-4 text-xs text-[#765D4B]">{status}</p>}{error&&<p className="mt-4 text-sm text-red-800">{error}</p>}
    </div><div className="border border-[#CFC4B7] bg-[#F5F0E9] p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-[#765D4B]">Scene artwork</p><div className="mt-3 grid grid-cols-2 gap-2">{review.slides.map(s=><div key={s.slide_number} className="overflow-hidden border border-[#CFC4B7]"><div className="aspect-[9/16] bg-[#D8CFC5]">{s.artwork_url&&<img src={s.artwork_url} alt={s.artwork_name||"Approved scene"} className="h-full w-full object-cover"/>}</div><p className="p-2 text-[10px]">Scene {s.slide_number}</p></div>)}</div></div></section>
