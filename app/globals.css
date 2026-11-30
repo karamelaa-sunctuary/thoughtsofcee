@@ -945,3 +945,71 @@ nav {
   .studio-app-content main h1 { overflow-wrap: anywhere; }
   .studio-app-content main :where(button,a) { max-width: 100%; }
 }
+
+
+/* Founder feedback: single brand lockup, legible sidebar, contained workspace width. */
+.our-room-header-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #171411;
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .16em;
+}
+.our-room-header-label span:nth-child(2) { color: #8A7765; }
+.our-room-header-label strong { color: #171411; font-weight: 900; }
+
+.studio-global-nav {
+  background: #EAE4DB;
+}
+.studio-global-nav__label,
+.studio-nav-group__label {
+  color: #594333 !important;
+}
+.studio-global-nav__links a,
+.studio-global-nav__links a:visited {
+  color: #171411 !important;
+  font-size: 12px;
+  font-weight: 700;
+}
+.studio-global-nav__links a svg {
+  color: #51463D !important;
+  flex: 0 0 auto;
+}
+.studio-global-nav__links a:hover {
+  background: rgba(41,37,34,.09);
+  color: #000 !important;
+}
+.studio-global-nav__links a.is-active,
+.studio-global-nav__links a.is-active svg {
+  background: #292522;
+  color: #F5F0E9 !important;
+}
+.studio-global-nav__foot {
+  color: #594333;
+}
+.studio-global-nav__foot span {
+  color: #292522 !important;
+}
+.studio-app-shell,
+.studio-app-content,
+.studio-app-content > main {
+  min-width: 0;
+  max-width: 100%;
+}
+.studio-app-content {
+  overflow-x: clip;
+}
+.studio-our-room {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+}
+.studio-our-room > header {
+  min-width: 0;
+}
+.studio-our-room > header > * {
+  min-width: 0;
+}
