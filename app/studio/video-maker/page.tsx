@@ -22,7 +22,7 @@ export function StudioVideoMaker(){
 
  const [review,setReview]=useState<Review|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(""),[status,setStatus]=useState(""),[rendering,setRendering]=useState(false),[progress,setProgress]=useState(0),[includeVoice,setIncludeVoice]=useState(true),[headline,setHeadline]=useState(""),[subline,setSubline]=useState(""),[preview,setPreview]=useState<string|null>(null);
  const canvasRef=useRef<HTMLCanvasElement>(null);
- useEffect(()=>{let active=true;fetch("/api/studio/production/review",{cache:"no-store"}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||"Private production could not be loaded.");if(active){setReview(d);setHeadline(d.title||"");}}).catch(e=>active&&setError(e.message||"Could not load production.")).finally(()=>active&&setLoading(false));return()=>{active=false;};},[]);
+ useEffect(()=>{let active=true;fetch("/api/studio/production/review",{cache:"no-store"}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||"Private production could not be loaded.");if(active){setReview(d);setHeadline(d.title||"");setPreview(d.video_url||null);if(d.video_url)setStatus("Previously rendered private video loaded.");}}).catch(e=>active&&setError(e.message||"Could not load production.")).finally(()=>active&&setLoading(false));return()=>{active=false;};},[]);
  async function render(){
   if(!review||!canvasRef.current)return;if(!review.audio_url||review.voice_status!=="rendered_private"){setError("Kar’s energetic narration is not ready yet. Render it privately in Founder Voice first.");return;}setRendering(true);setError("");setStatus("Preparing approved artwork…");setProgress(0);
   let audioContext:AudioContext|undefined,stream:MediaStream|undefined,recorder:MediaRecorder|undefined;
@@ -45,18 +45,24 @@ export function StudioVideoMaker(){
    const total=Math.max(8,includeVoice?review.duration_seconds:slides.length*3.2);const perSlide=total/slides.length;let start=performance.now();
    if(audioEl){audioEl.currentTime=0;await audioEl.play();}
    recorder.start(500);setStatus("Rendering video in your browser…");
-   await new Promise<void>(resolve=>{
-    const frame=(now:number)=>{const elapsed=(now-start)/1000;const idx=Math.min(slides.length-1,Math.floor(elapsed/perSlide));ctx.fillStyle="#171411";ctx.fillRect(0,0,W,H);drawCover(ctx,images[idx]);
+   await new Promise<void>((resolve,reject)=>{
+    let settled=false;
+    let timer:number|undefined,watchdog:number|undefined;
+    const finish=(error?:Error)=>{if(settled)return;settled=true;if(timer!==undefined)window.clearInterval(timer);if(watchdog!==undefined)window.clearTimeout(watchdog);if(error)reject(error);else resolve();};
+    const draw=()=>{const elapsed=(performance.now()-start)/1000;const idx=Math.min(slides.length-1,Math.floor(elapsed/perSlide));ctx.fillStyle="#171411";ctx.fillRect(0,0,W,H);drawCover(ctx,images[idx]);
       const fade=ctx.createLinearGradient(0,H*.55,0,H);fade.addColorStop(0,"rgba(0,0,0,0)");fade.addColorStop(1,"rgba(0,0,0,.78)");ctx.fillStyle=fade;ctx.fillRect(0,0,W,H);
       ctx.textAlign="center";ctx.fillStyle="#fff";ctx.shadowColor="rgba(0,0,0,.35)";ctx.shadowBlur=8;
       if(headline.trim()){ctx.font="bold 42px Arial";ctx.fillText(headline.trim().toUpperCase().slice(0,52),W/2,150);}
-      const copy=(slides[idx].on_image_text||slides[idx].dialogue.replace(/^(Kar|Mini Kar):\s*/i,"")).trim();
+      const copy=(slides[idx].on_image_text||slides[idx].dialogue.replace(/^(Kar|Mini Kar):\\s*/i,"")).trim();
       ctx.font="bold 62px Arial";const lines=wrap(ctx,copy,850).slice(0,5);const lineH=82;let y=H-260-(lines.length-1)*lineH/2;
       lines.forEach(line=>{ctx.fillText(line,W/2,y);y+=lineH;});
       ctx.shadowBlur=0;ctx.fillStyle="rgba(255,255,255,.78)";ctx.font="24px Arial";ctx.fillText("THOUGHTS OF CEE",W/2,H-90);
-      setProgress(Math.min(99,Math.round(elapsed/total*100)));
-      if(elapsed>=total){resolve();return;}requestAnimationFrame(frame);
-    };requestAnimationFrame(frame);
+      const pct=Math.min(99,Math.floor(elapsed/total*100));setProgress(pct);
+      if(elapsed>=total)finish();
+    };
+    timer=window.setInterval(draw,100);
+    watchdog=window.setTimeout(()=>finish(new Error("Video rendering timed out. Keep this tab active and try again; no video was published.")),Math.ceil((total+20)*1000));
+    draw();
    });
    if(audioEl){audioEl.pause();}recorder.stop();const blob=await finished;setStatus("Saving private video to Production…");const form=new FormData();form.append("video",blob,"thoughts-of-cee-preview.webm");form.append("title",headline);form.append("job_id",review.job_id);
    const saved=await fetch("/api/studio/production/video-save",{method:"POST",body:form});const data=await saved.json();if(!saved.ok)throw new Error(data.error||"Video could not be saved.");
