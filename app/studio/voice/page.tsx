@@ -210,6 +210,9 @@ export default function StudioVoicePage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Private voice rendering failed.");
       setRenderResult(data);
+      const refreshed = await fetch("/api/studio/production/review", { cache: "no-store" });
+      const refreshedData = await refreshed.json();
+      if (refreshed.ok) setPrivateReview(refreshedData);
     } catch (error) {
       setRenderError(error instanceof Error ? error.message : "Private voice rendering failed.");
     } finally {
@@ -301,7 +304,7 @@ export default function StudioVoicePage() {
           <p className="text-[9px] font-bold uppercase tracking-[.18em] text-[#765D4B]">Approved production · cost preflight</p>
           <h2 className="mt-2 text-2xl font-semibold">Prepare Kar’s energetic narration</h2>
           <p className="mt-3 text-sm leading-6 text-[#514941]">Review the exact Kar’s energetic narration length and your ElevenLabs account allowance before any paid generation. The hard ceiling is 5,000 characters. Mini Kar remains caption-only until a separate voice is assigned.</p>
-          <button onClick={previewProductionCost} disabled={preflightLoading} className="mt-5 border border-black px-5 py-4 text-[10px] font-bold uppercase tracking-[.16em] disabled:opacity-50">
+          <button onClick={previewProductionCost} disabled={preflightLoading || !privateReview?.task_id} className="mt-5 border border-black px-5 py-4 text-[10px] font-bold uppercase tracking-[.16em] disabled:opacity-50">
             {preflightLoading ? "Checking approved script and plan…" : "Preview energetic narration cost"}
           </button>
           {preflightError && <p className="mt-4 text-sm text-[#9A3D2D]" role="alert">{preflightError}</p>}
@@ -324,7 +327,7 @@ export default function StudioVoicePage() {
               {(renderResult || privateReview) && <div className="mt-5 border border-[#8B9A79] bg-[#EEF0E8] p-4">
                 <p className="text-[10px] font-bold uppercase tracking-[.16em]">Founder review · private production</p>
                 <p className="mt-2 text-sm">{(renderResult?.character_count ?? 392).toLocaleString()} characters rendered. Nothing was published and video assembly has not started.</p>
-                {privateReview?.audio_url ? <audio controls src={privateReview.audio_url} onTimeUpdate={(event) => setPlaybackTime(event.currentTarget.currentTime)} onSeeked={(event) => setPlaybackTime(event.currentTarget.currentTime)} className="mt-4 w-full" /> : renderResult?.audio_url ? <audio controls src={renderResult.audio_url} className="mt-4 w-full" /> : <p className="mt-3 text-xs">Loading private audio…</p>}
+                {privateReview?.audio_url ? <audio controls src={privateReview.audio_url} onTimeUpdate={(event) => setPlaybackTime(event.currentTarget.currentTime)} onSeeked={(event) => setPlaybackTime(event.currentTarget.currentTime)} className="mt-4 w-full" /> : renderResult?.audio_url ? <audio controls src={renderResult.audio_url} className="mt-4 w-full" /> : <p className="mt-3 text-xs">{privateReview?.voice_status === "rendered_private" ? "Refreshing private narration…" : "Energetic narration has not been rendered yet. Preview the cost below when you are ready."}</p>}
                 <div className="mt-4 border border-[#CFC4B7] bg-[#EAE4DB] p-4">
                   <p className="text-[9px] font-bold uppercase tracking-[.18em] text-[#765D4B]">Synchronized typewriter captions · Kar</p>
                   <p className="mt-3 min-h-14 text-lg leading-7" aria-live="polite">{visibleCaptionWords.length ? visibleCaptionWords.map((word: any) => word.text).join(" ") : "Press play to preview the synchronized captions."}<span className="ml-1 inline-block h-5 w-px animate-pulse bg-black align-middle" /></p>
