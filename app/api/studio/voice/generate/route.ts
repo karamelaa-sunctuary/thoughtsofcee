@@ -46,7 +46,7 @@ export async function POST(request: Request) {
         body: JSON.stringify({
           text,
           model_id: MODEL_ID,
-          voice_settings: { stability: 0.5, similarity_boost: 0.75 },
+          voice_settings: { stability: 0.38, similarity_boost: 0.8, style: 0.3, use_speaker_boost: true },
         }),
         cache: "no-store",
         signal: AbortSignal.timeout(45000),
