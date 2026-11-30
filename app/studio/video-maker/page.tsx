@@ -54,8 +54,20 @@ export function StudioVideoMaker(){
       ctx.textAlign="center";ctx.fillStyle="#fff";ctx.shadowColor="rgba(0,0,0,.35)";ctx.shadowBlur=8;
       if(headline.trim()){ctx.font="bold 42px Arial";ctx.fillText(headline.trim().toUpperCase().slice(0,52),W/2,150);}
       const copy=(slides[idx].on_image_text||slides[idx].dialogue.replace(/^(Kar|Mini Kar):\\s*/i,"")).trim();
-      ctx.font="bold 62px Arial";const lines=wrap(ctx,copy,850).slice(0,5);const lineH=82;let y=H-260-(lines.length-1)*lineH/2;
+      // Typewriter reveal: each scene writes its copy onto the frame instead of showing it all at once.
+      const sceneElapsed=Math.max(0,elapsed-idx*perSlide);
+      const typingDuration=Math.min(perSlide*.84,Math.max(1.15,copy.length*.052));
+      const typedCount=Math.min(copy.length,Math.floor(copy.length*Math.min(1,sceneElapsed/typingDuration)));
+      const typedCopy=copy.slice(0,typedCount);
+      ctx.font="bold 62px Arial";const lines=wrap(ctx,typedCopy,850).slice(0,5);const lineH=82;let y=H-260-(Math.max(1,lines.length)-1)*lineH/2;
       lines.forEach(line=>{ctx.fillText(line,W/2,y);y+=lineH;});
+      // A subtle blinking typewriter caret remains at the end while the line is being written.
+      if(typedCount<copy.length&&Math.floor(elapsed*3)%2===0){
+        const lastLine=lines[lines.length-1]||"";
+        const caretX=W/2+ctx.measureText(lastLine).width/2+8;
+        const caretY=H-260-(Math.max(1,lines.length)-1)*lineH/2+(Math.max(1,lines.length)-1)*lineH;
+        ctx.fillRect(caretX,caretY-48,4,56);
+      }
       ctx.shadowBlur=0;ctx.fillStyle="rgba(255,255,255,.78)";ctx.font="24px Arial";ctx.fillText("THOUGHTS OF CEE",W/2,H-90);
       const pct=Math.min(99,Math.floor(elapsed/total*100));setProgress(pct);
       if(elapsed>=total)finish();
