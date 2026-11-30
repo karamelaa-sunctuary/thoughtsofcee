@@ -6,7 +6,7 @@ import { ArrowUp, LoaderCircle, RotateCcw } from "lucide-react";
 type Message = { role: "user" | "assistant"; content: string; usage?: string };
 const starter: Message = {
   role: "assistant",
-  content: "I'm The Brain. I can use approved shared project memory when it is available, turn objectives into plans, challenge assumptions and prepare specialist work orders. Live agent execution is still being connected. What should we work on first?"
+  content: "I'm The Brain. I can use approved shared project memory, connect strategy across your projects, challenge assumptions and prepare specialist work orders. This chat is supervised; specialist execution is not yet enabled. What should we work on first?"
 };
 
 function inlineMarkdown(value: string) {
@@ -62,7 +62,7 @@ export default function BrainConsole({ configured }: { configured: boolean }) {
       if (!response.ok) throw new Error(data?.error || "The Brain could not respond.");
       const notice = data.truncated ? "\n\n**Response limit reached:** this answer may be incomplete. Ask me to continue." : "";
       const memoryNote = data.memory === "connected" ? "\n\n_Shared approved project memory: connected._" : "\n\n_Shared project memory: unavailable for this request._";
-      const usage = data.usage ? `Model: ${data.model || "Gemini"} · Tokens: ${data.usage.totalTokenCount ?? "not reported"}` : `Model: ${data.model || "Gemini"}`;
+      const usage = `Model: ${data.model || "Gemini"} · Tokens: ${data.usage?.totalTokenCount ?? "not reported"} · Estimated max: ${data.budget?.estimatedMaxUsd ?? "—"} / ${data.budget?.limitUsd ?? "—"}`;
       setMessages([...next, { role: "assistant", content: data.reply + notice + memoryNote, usage }]);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
@@ -76,7 +76,7 @@ export default function BrainConsole({ configured }: { configured: boolean }) {
 
   return <section className="overflow-hidden border border-[#CFC4B7] bg-[#F5F0E9]">
     <div className="flex items-center justify-between border-b border-[#CFC4B7] px-4 py-4 sm:px-6">
-      <div><p className="text-[10px] font-bold uppercase tracking-[.17em]">Brain console</p><p className="mt-1 text-[10px] text-[#765D4B]">Supervised conversation · approved shared memory when available</p></div>
+      <div><p className="text-[10px] font-bold uppercase tracking-[.17em]">Brain console</p><p className="mt-1 text-[10px] text-[#765D4B]">Supervised · approved shared memory when available · chat session not saved yet</p></div>
       <button onClick={reset} disabled={busy} className="flex items-center gap-2 text-[9px] font-bold uppercase tracking-[.12em] text-[#765D4B] disabled:opacity-40"><RotateCcw size={13}/> New session</button>
     </div>
     <div className="max-h-[560px] min-h-[300px] space-y-4 overflow-y-auto p-4 sm:p-6">
