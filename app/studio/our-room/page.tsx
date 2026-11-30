@@ -1,7 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import StudioBrand from "../StudioBrand";
 import OurRoomChat from "./OurRoomChat";
 
 function safeMatch(a: string, b: string) {
@@ -18,7 +17,7 @@ export default async function OurRoomPage() {
 
   return <main className="studio-our-room min-h-screen bg-[#EAE4DB] text-black">
     <header className="flex items-center justify-between border-b border-[#CFC4B7] px-5 py-4 sm:px-9">
-      <StudioBrand compact />
+      <div className="our-room-header-label"><span>FOUNDER STUDIO</span><span aria-hidden="true">/</span><strong>OUR ROOM</strong></div>
       <a href="/studio" className="text-[10px] font-bold uppercase tracking-[.16em] text-[#765D4B]">← Founder Studio</a>
     </header>
     <div className="mx-auto max-w-[1380px] px-5 py-9 sm:px-9 sm:py-12">
