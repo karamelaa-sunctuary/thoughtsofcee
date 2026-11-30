@@ -56,7 +56,7 @@ export default function BrainConsole({ configured }: { configured: boolean }) {
       const response = await fetch("/api/studio/brain", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: next.slice(-12).map(({ role, content }) => ({ role, content })) }),
+        body: JSON.stringify({ messages: next.slice(-10).map(({ role, content }) => ({ role, content })) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data?.error || "The Brain could not respond.");
@@ -89,12 +89,12 @@ export default function BrainConsole({ configured }: { configured: boolean }) {
       {error && <p role="alert" className="border border-[#B98B69] bg-white px-3 py-2 text-xs text-[#765D4B]">{error}</p>}
     </div>
     <div className="border-t border-[#CFC4B7] p-4 sm:p-5">
-      {!configured && <p className="mb-3 text-xs leading-5 text-[#765D4B]">Live AI chat is paused until the Gemini API key is configured on the server. Add GEMINI_API_KEY to the local environment or Vercel project settings. Never paste the key into this chat or browser code.</p>}
+      {!configured && <p className="mb-3 text-xs leading-5 text-[#765D4B]">Live AI chat needs a verified Founder session, an enabled Brain registry profile, and GEMINI_API_KEY on the server. Check the Studio and Vercel environment settings; never paste a key into this chat or browser code.</p>}
       <form onSubmit={(e) => { e.preventDefault(); void send(); }} className="flex items-end gap-2">
-        <textarea value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} rows={3} maxLength={4000} disabled={!configured || busy} placeholder="Give The Brain an objective, ask it to challenge an idea, or request a specialist work order…" className="min-h-[76px] flex-1 resize-y border border-[#CFC4B7] bg-white p-3 text-sm outline-none focus:border-[#765D4B] disabled:opacity-50"/>
+        <textarea value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} rows={3} maxLength={3500} disabled={!configured || busy} placeholder="Give The Brain an objective, ask it to challenge an idea, or request a specialist work order…" className="min-h-[76px] flex-1 resize-y border border-[#CFC4B7] bg-white p-3 text-sm outline-none focus:border-[#765D4B] disabled:opacity-50"/>
         <button type="submit" disabled={!configured || busy || !draft.trim()} aria-label="Send to The Brain" className="flex h-11 w-11 shrink-0 items-center justify-center bg-black text-white disabled:opacity-30"><ArrowUp size={18}/></button>
       </form>
-      <p className="mt-2 text-[9px] text-[#8A7A6B]">Enter to send · Shift + Enter for a new line · Conversation history is currently kept in this browser session and is not yet saved to shared cloud memory.</p>
+      <p className="mt-2 text-[9px] text-[#8A7A6B]">Enter to send · Shift + Enter for a new line · The chat transcript is session-only and is not saved. Approved project memory is read separately.</p>
     </div>
   </section>;
 }
