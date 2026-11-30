@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 type Slide = { slide_number:number; dialogue:string; on_image_text:string; artwork_url:string|null; artwork_name:string };
-type Review = { job_id:string; task_id:string; title:string; slides:Slide[]; audio_url:string|null; duration_seconds:number; voice_status:string; video_status:string; video_url?:string|null; mini_kar_audio_url?:string|null; mini_kar_dialogue?:{slide_number:number;text:string;on_image_text?:string|null}[]; };
+type Review = { job_id:string; task_id:string; title:string; slides:Slide[]; audio_url:string|null; duration_seconds:number; voice_status:string; video_status:string; video_url?:string|null; video_mime_type?:string; mini_kar_audio_url?:string|null; mini_kar_dialogue?:{slide_number:number;text:string;on_image_text?:string|null}[]; };
 
 const W=1080, H=1920;
 function wrap(ctx:CanvasRenderingContext2D, text:string, max:number) {
@@ -38,7 +38,7 @@ export function StudioVideoMaker(){
    if(audioEl){
     audioContext=new AudioContext();await audioContext.resume();const source=audioContext.createMediaElementSource(audioEl);const dest=audioContext.createMediaStreamDestination();source.connect(dest);source.connect(audioContext.destination);dest.stream.getAudioTracks().forEach(t=>stream!.addTrack(t));
    }
-   const mime=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
+   const mime=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
    if(!mime)throw new Error("This browser does not support WebM recording. Try the latest Chrome or Edge.");
    const chunks:BlobPart[]=[];recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5000000});recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
    const finished=new Promise<Blob>((resolve,reject)=>{recorder!.onstop=()=>resolve(new Blob(chunks,{type:mime}));recorder!.onerror=()=>reject(new Error("The browser video renderer stopped unexpectedly."));});
@@ -76,9 +76,9 @@ export function StudioVideoMaker(){
     watchdog=window.setTimeout(()=>finish(new Error("Video rendering timed out. Keep this tab active and try again; no video was published.")),Math.ceil((total+20)*1000));
     draw();
    });
-   if(audioEl){audioEl.pause();}recorder.stop();const blob=await finished;setStatus("Saving private video to Production…");const form=new FormData();form.append("video",blob,"thoughts-of-cee-preview.webm");form.append("title",headline);form.append("job_id",review.job_id);
+   if(audioEl){audioEl.pause();}recorder.stop();const blob=await finished;setStatus(`Saving private ${blob.type.toLowerCase().includes("mp4")?"MP4":"WebM"} video to Production…`);const form=new FormData();const isMp4=blob.type.toLowerCase().includes("mp4");form.append("video",blob,isMp4?"thoughts-of-cee-preview.mp4":"thoughts-of-cee-preview.webm");form.append("title",headline);form.append("job_id",review.job_id);
    const saved=await fetch("/api/studio/production/video-save",{method:"POST",body:form});const data=await saved.json();if(!saved.ok)throw new Error(data.error||"Video could not be saved.");
-   setPreview(data.video_url||null);setProgress(100);setStatus("Private video saved. Ready for Founder Review.");
+   setPreview(data.video_url||null);setReview(current=>current?{...current,video_mime_type:data.mime_type||blob.type}:current);setProgress(100);setStatus(`Private ${data.mime_type==="video/mp4"?"MP4":"WebM"} video saved. Ready for Founder Review.`);
   }catch(e){setError(e instanceof Error?e.message:"Video rendering failed.");setStatus("Rendering stopped.");}
   finally{stream?.getTracks().forEach(t=>t.stop());await audioContext?.close().catch(()=>{});setRendering(false);}
  }
@@ -96,10 +96,10 @@ export function StudioVideoMaker(){
     {rendering&&<div className="mt-4"><div className="h-2 bg-[#D8CFC5]"><div className="h-2 bg-black transition-all" style={{width:progress+"%"}}/></div><p className="mt-2 text-xs text-[#765D4B]">{status} {progress}%</p></div>}
     {!rendering&&status&&<p className="mt-4 text-xs text-[#765D4B]">{status}</p>}{error&&<p className="mt-4 text-sm text-red-800">{error}</p>}
    </div><div className="border border-[#CFC4B7] bg-[#F5F0E9] p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-[#765D4B]">Scene artwork</p><div className="mt-3 grid grid-cols-2 gap-2">{review.slides.map(s=><div key={s.slide_number} className="overflow-hidden border border-[#CFC4B7]"><div className="aspect-[9/16] bg-[#D8CFC5]">{s.artwork_url&&<img src={s.artwork_url} alt={s.artwork_name||"Approved scene"} className="h-full w-full object-cover"/>}</div><p className="p-2 text-[10px]">Scene {s.slide_number}</p></div>)}</div></div></section>
-   {preview&&<section className="mt-6 border border-[#8B9A79] bg-[#EEF0E8] p-6"><p className="text-[10px] font-bold uppercase tracking-wider">Private render complete</p><video controls src={preview} className="mt-4 max-h-[70vh] w-full bg-black"/><a href={preview} download="thoughts-of-cee-private-preview.webm" className="mt-4 inline-block text-xs font-bold underline">Download private WebM preview</a></section>}
+   {preview&&<section className="mt-6 border border-[#8B9A79] bg-[#EEF0E8] p-6"><p className="text-[10px] font-bold uppercase tracking-wider">Private render complete</p><video controls src={preview} className="mt-4 max-h-[70vh] w-full bg-black"/><a href={preview} download={`thoughts-of-cee-private-preview.${review.video_mime_type==="video/mp4"?"mp4":"webm"}`} className="mt-4 inline-block text-xs font-bold underline">Download private {review.video_mime_type==="video/mp4"?"MP4":"WebM"} preview</a></section>}
   </>}
   <canvas ref={canvasRef} className="hidden"/>
-  <p className="mt-10 text-[10px] leading-5 text-[#766D64]">Browser support: Chrome / Edge recommended. First version exports WebM; MP4 conversion and editable timeline controls are future upgrades. All output remains private and requires Founder review.</p>
+  <p className="mt-10 text-[10px] leading-5 text-[#766D64]">Browser support: Chrome / Edge recommended. MP4 is recorded natively when this browser supports it; otherwise the renderer safely falls back to WebM. Editable timeline controls are a future upgrade. All output remains private and requires Founder review.</p>
  </div></main>;
 }
 
