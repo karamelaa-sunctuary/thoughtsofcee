@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   const file = form?.get("video");
   const title = String(form?.get("title") || "Thoughts of Cee private preview").slice(0, 120);
   if (!(file instanceof File)) return NextResponse.json({ error: "A rendered video file is required." }, { status: 400 });
-  if (file.type !== "video/webm" || file.size < 1000 || file.size > MAX_BYTES) {
+  if (!file.type.startsWith("video/webm") || file.size < 1000 || file.size > MAX_BYTES) {
     return NextResponse.json({ error: "Upload a valid WebM video between 1 KB and 80 MB." }, { status: 413 });
   }
   const { data: job, error: jobError } = await founder.supabase.from("studio_production_jobs")
