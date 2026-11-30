@@ -18,6 +18,7 @@ export default function StudioVoicePage() {
   const [generating, setGenerating] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [script, setScript] = useState(SAMPLE);
+  const [voiceStyle, setVoiceStyle] = useState<"reflective" | "energetic">("reflective");
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [audioError, setAudioError] = useState("");
   const [preflight, setPreflight] = useState<any>(null);
@@ -237,7 +238,7 @@ export default function StudioVoicePage() {
       const response = await fetch("/api/studio/voice/generate", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ text: script }),
+        body: JSON.stringify({ text: script, voice_style: voiceStyle }),
       });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
@@ -284,6 +285,7 @@ export default function StudioVoicePage() {
         <section className="mt-5 border border-[#CFC4B7] bg-[#F5F0E9] p-6 sm:p-8">
           <p className="text-[9px] font-bold uppercase tracking-[.18em] text-[#765D4B]">First audio test · maximum 300 characters</p>
           <h2 className="mt-2 text-2xl font-semibold">Hear your Founder Voice</h2>
+          <div className="mt-5 flex flex-wrap gap-2"><button type="button" onClick={() => setVoiceStyle("reflective")} className={`border px-4 py-3 text-[10px] font-bold uppercase tracking-wider ${voiceStyle === "reflective" ? "border-black bg-black text-[#EAE4DB]" : "border-[#CFC4B7]"}`}>Reflective · Original</button><button type="button" onClick={() => setVoiceStyle("energetic")} className={`border px-4 py-3 text-[10px] font-bold uppercase tracking-wider ${voiceStyle === "energetic" ? "border-black bg-black text-[#EAE4DB]" : "border-[#CFC4B7]"}`}>Energetic · Upbeat</button></div>
           <textarea value={script} onChange={(event) => setScript(event.target.value.slice(0, 300))} rows={4} maxLength={300} className="mt-5 w-full resize-y border border-[#CFC4B7] bg-[#EAE4DB] p-4 text-sm leading-6 outline-none focus:border-black" />
           <div className="mt-2 flex items-center justify-between text-[10px] text-[#765D4B]"><span>Short sample only</span><span>{script.length}/300</span></div>
           <button onClick={generateSample} disabled={generating || !script.trim()} className="mt-5 bg-black px-5 py-4 text-[10px] font-bold uppercase tracking-[.16em] text-[#EAE4DB] disabled:opacity-50">

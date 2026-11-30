@@ -6,6 +6,7 @@ export const dynamic = "force-dynamic";
 
 const MAX_TEXT_CHARS = 300;
 const MODEL_ID = "eleven_multilingual_v2";
+const ENERGETIC_VOICE_ID = process.env.ELEVENLABS_FOUNDER_ENERGETIC_VOICE_ID || "i1JTUHMWfawsvIufkscM";
 
 export async function POST(request: Request) {
   const founder = await getFounderContext();
@@ -14,8 +15,8 @@ export async function POST(request: Request) {
   }
 
   const apiKey = process.env.ELEVENLABS_API_KEY;
-  const voiceId = process.env.ELEVENLABS_FOUNDER_VOICE_ID;
-  if (!apiKey || !voiceId) {
+  const reflectiveVoiceId = process.env.ELEVENLABS_FOUNDER_VOICE_ID;
+  if (!apiKey || !reflectiveVoiceId) {
     return NextResponse.json({ error: "ElevenLabs API key or Founder Voice ID is not configured." }, { status: 503 });
   }
 
@@ -26,6 +27,8 @@ export async function POST(request: Request) {
   const text = typeof body === "object" && body !== null && "text" in body && typeof body.text === "string"
     ? body.text.trim()
     : "";
+  const voiceStyle = typeof body === "object" && body !== null && "voice_style" in body && body.voice_style === "energetic" ? "energetic" : "reflective";
+  const voiceId = voiceStyle === "energetic" ? ENERGETIC_VOICE_ID : reflectiveVoiceId;
   if (!text || text.length > MAX_TEXT_CHARS) {
     return NextResponse.json({ error: `Enter between 1 and ${MAX_TEXT_CHARS} characters for this short voice test.` }, { status: 400 });
   }
