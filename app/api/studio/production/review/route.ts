@@ -4,9 +4,6 @@ import { getFounderContext } from "@/lib/supabase/founder";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const JOB_ID = "557f1bad-ccfe-4f0d-a764-6480b3218040";
-const TASK_ID = "2ef3eab0-32fa-4e9a-8d1b-a113251e6689";
-
 function alignedWords(alignment: any) {
   const chars: string[] = Array.isArray(alignment?.characters) ? alignment.characters : [];
   const starts: number[] = Array.isArray(alignment?.character_start_times_seconds) ? alignment.character_start_times_seconds : [];
@@ -14,7 +11,7 @@ function alignedWords(alignment: any) {
   const words: { text: string; start: number; end: number }[] = [];
   let text = "", start = 0, end = 0;
   chars.forEach((char, i) => {
-    if (/\s/.test(char)) {
+    if (/\\s/.test(char)) {
       if (text) words.push({ text, start, end });
       text = "";
       return;
@@ -33,12 +30,13 @@ export async function GET() {
 
   const { data: job, error } = await founder.supabase
     .from("studio_production_jobs")
-    .select("id,project_id,manifest,status")
-    .eq("id", JOB_ID)
+    .select("id,task_id,project_id,manifest,status,created_at")
     .eq("user_id", founder.userId)
-    .single();
-  if (error || !job || job.manifest?.voice?.status !== "rendered_private") {
-    return NextResponse.json({ error: "Private narration is not available for review." }, { status: 404 });
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error || !job || !job.task_id || job.manifest?.publication_status !== "private") {
+    return NextResponse.json({ error: "The latest private production is not available for review." }, { status: 404 });
   }
 
   const { data: characterAssets } = await founder.supabase
@@ -52,84 +50,64 @@ export async function GET() {
     const { data } = await founder.supabase.storage.from("studio-assets").createSignedUrl(asset.storage_path, 3600);
     return { name: String(asset.character_name), file_name: String(asset.file_name), image_url: data?.signedUrl || null };
   }));
-  const karCharacter = characters.find((character: any) => character.name === "Kar AI" && character.image_url) || null;
-  const miniKarCharacter = characters.find((character: any) => character.name === "Mini Kar" && character.image_url) || null;
 
-  const voice = job.manifest.voice;
   const slides = Array.isArray(job.manifest?.slides) ? job.manifest.slides : [];
   const slideCards = await Promise.all(slides.map(async (slide: any) => {
     const assetId = String(slide?.artwork?.asset_id || "");
     let artworkUrl: string | null = null;
     if (assetId) {
-      const { data: asset } = await founder.supabase.from("studio_assets").select("storage_path").eq("id", assetId).maybeSingle();
+      const { data: asset } = await founder.supabase.from("studio_assets")
+        .select("storage_path").eq("id", assetId).eq("project_id", job.project_id).maybeSingle();
       if (asset?.storage_path) {
         const { data } = await founder.supabase.storage.from("studio-assets").createSignedUrl(asset.storage_path, 3600);
         artworkUrl = data?.signedUrl || null;
       }
     }
-    return { slide_number: Number(slide.slide_number || slide.number || 0), dialogue: String(slide.dialogue || ""), on_image_text: String(slide.on_image_text || ""), artwork_url: artworkUrl, artwork_name: String(slide?.artwork?.file_name || "") };
+    return {
+      slide_number: Number(slide.slide_number || slide.number || 0),
+      dialogue: String(slide.dialogue || ""),
+      on_image_text: String(slide.on_image_text || ""),
+      artwork_url: artworkUrl,
+      artwork_name: String(slide?.artwork?.file_name || ""),
+    };
   }));
-  // The six approved Kar + Mini Kar duo scenes, in the approved Asset Library order.
-  const duoArtworkIds = [
-    "0e4c8be2-2c55-4298-87fe-dfa260ac8dba", // Wistful Moments in a Cozy Reading Nook
-    "ccb0ccd3-29da-4a7c-9ea9-d69ffc142b14", // Rainy Window Mother-Daughter Portrait
-    "575e69e0-1409-473e-a78e-b7902b156e68", // Rainy Window Kinship
-    "d2f6f4e3-2c5f-40db-b360-8abc9b638e70", // Rainy Window Comfort
-    "9d198bae-eb72-48dd-95c2-057bce7c55f8", // Embraced by the Dusk Tide
-    "46d7d9ec-9cd5-4201-9364-31e781a1473c", // Autumn Walk Through Golden Woods
-  ];
-  const { data: duoAssets } = await founder.supabase
-    .from("studio_assets")
-    .select("id,file_name,storage_path,approval_status")
-    .eq("project_id", job.project_id)
-    .eq("asset_type", "slide_artwork")
-    .eq("approval_status", "approved")
-    .in("id", duoArtworkIds);
-  const duoArtworkById = new Map<string, { file_name: string; url: string }>();
-  await Promise.all((duoAssets || []).map(async (asset: any) => {
-    const { data } = await founder.supabase.storage.from("studio-assets").createSignedUrl(asset.storage_path, 3600);
-    if (data?.signedUrl) duoArtworkById.set(String(asset.id), { file_name: String(asset.file_name), url: data.signedUrl });
-  }));
-  // Use the six duo artworks for scenes 1–6. Keep the approved closing artwork for scene 7.
-  duoArtworkIds.slice(0, 6).forEach((id, index) => {
-    const duo = duoArtworkById.get(id);
-    if (duo && slideCards[index]) {
-      slideCards[index] = { ...slideCards[index], artwork_url: duo.url, artwork_name: duo.file_name };
-    }
-  });
 
   const storage = founder.supabase.storage.from("studio-production");
-  const [audio, alignmentFile, review] = await Promise.all([
-    storage.createSignedUrl(String(voice.audio_path), 3600),
-    storage.download(String(voice.alignment_path)),
-    founder.supabase.rpc("studio_content_review_get", { p_task_id: TASK_ID }),
-  ]);
-  if (audio.error || !audio.data?.signedUrl || alignmentFile.error || !alignmentFile.data) {
-    return NextResponse.json({ error: "Private narration or timing data could not be loaded." }, { status: 503 });
-  }
-  let alignment: any;
-  try { alignment = JSON.parse(await alignmentFile.data.text()); } catch {
-    return NextResponse.json({ error: "Narration timing data is unreadable." }, { status: 503 });
+  const voice = job.manifest?.voice || null;
+  let audioUrl: string | null = null;
+  let words: { text: string; start: number; end: number }[] = [];
+  let duration = 0;
+  if (voice?.status === "rendered_private" && voice.audio_path && voice.alignment_path) {
+    const [audio, alignmentFile] = await Promise.all([
+      storage.createSignedUrl(String(voice.audio_path), 3600),
+      storage.download(String(voice.alignment_path)),
+    ]);
+    if (!audio.error && audio.data?.signedUrl && !alignmentFile.error && alignmentFile.data) {
+      try {
+        const alignment = JSON.parse(await alignmentFile.data.text());
+        audioUrl = audio.data.signedUrl;
+        words = alignedWords(alignment);
+        duration = Math.max(0, ...((alignment.character_end_times_seconds || []).map((n: number) => Number(n) || 0)));
+      } catch {
+        audioUrl = null;
+        words = [];
+        duration = 0;
+      }
+    }
   }
 
-  const scriptCaption = typeof review.data?.package?.scriptwriter?.caption === "string"
-    ? review.data.package.scriptwriter.caption
+  const { data: review } = await founder.supabase.rpc("studio_content_review_get", { p_task_id: job.task_id });
+  const scriptCaption = typeof review?.package?.scriptwriter?.caption === "string"
+    ? review.package.scriptwriter.caption
     : null;
-
-  const dialogueSlides = Array.isArray(job.manifest?.slides) ? job.manifest.slides : [];
-  const miniKarDialogue = dialogueSlides.flatMap((slide: any) => {
+  const miniKarDialogue = slides.flatMap((slide: any) => {
     const raw = typeof slide?.dialogue === "string" ? slide.dialogue.trim() : "";
-    const normalized = raw.toLowerCase();
-    if (!normalized.startsWith("mini kar:")) return [];
+    if (!raw.toLowerCase().startsWith("mini kar:")) return [];
     const text = raw.slice("Mini Kar:".length).trim().replace(/^['"]|['"]$/g, "");
-    return text ? [{
-      slide_number: Number(slide.slide_number || slide.number || 0),
-      text,
-      on_image_text: typeof slide.on_image_text === "string" ? slide.on_image_text : null,
-    }] : [];
+    return text ? [{ slide_number: Number(slide.slide_number || slide.number || 0), text, on_image_text: typeof slide.on_image_text === "string" ? slide.on_image_text : null }] : [];
   });
 
-  const miniVoice = job.manifest?.mini_kar_voice;
+  const miniVoice = job.manifest?.mini_kar_voice || null;
   let miniKarAudioUrl: string | null = null;
   let miniKarWords: { text: string; start: number; end: number }[] = [];
   let miniKarDuration = 0;
@@ -166,10 +144,14 @@ export async function GET() {
 
   return NextResponse.json({
     ok: true,
-    job_id: JOB_ID,
+    job_id: job.id,
+    task_id: job.task_id,
     title: String(job.manifest?.title || "Private production"),
     slides: slideCards,
-    characters: { kar: karCharacter, mini_kar: miniKarCharacter },
+    characters: {
+      kar: characters.find((character: any) => character.name === "Kar AI" && character.image_url) || null,
+      mini_kar: characters.find((character: any) => character.name === "Mini Kar" && character.image_url) || null,
+    },
     aspect_ratio: "9:16",
     video_url: videoUrl,
     video_download_url: videoDownloadUrl,
@@ -177,10 +159,12 @@ export async function GET() {
     video_status: String(job.manifest?.video?.status || "not_assembled"),
     founder_review_status: String(job.manifest?.founder_review?.status || "awaiting_review"),
     founder_review_note: String(job.manifest?.founder_review?.note || ""),
-    status: "rendered_private",
-    audio_url: audio.data.signedUrl,
-    duration_seconds: Math.max(0, ...((alignment.character_end_times_seconds || []).map((n: number) => Number(n) || 0))),
-    words: alignedWords(alignment),
+    production_status: String(job.status || "unknown"),
+    voice_status: String(voice?.status || "not_rendered"),
+    voice_style: String(voice?.voice_style || voice?.voice || ""),
+    audio_url: audioUrl,
+    duration_seconds: duration,
+    words,
     script_caption: scriptCaption,
     mini_kar_dialogue: miniKarDialogue,
     mini_kar_voice: miniVoice ? { name: miniVoice.name, status: miniVoice.status, character_count: miniVoice.character_count || null } : null,
@@ -191,6 +175,6 @@ export async function GET() {
       ? "Separate private narration tracks for Kar and Mini Kar, with independent word timing."
       : "Kar dialogue is narrated; Mini Kar dialogue remains on-screen text until her separate voice is rendered.",
     published: false,
-    video_assembled: false,
+    video_assembled: Boolean(videoUrl),
   });
 }
