@@ -82,7 +82,7 @@ export default function StudioVoicePage() {
       const response = await fetch("/api/studio/production/mini-kar-render", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ task_id: "2ef3eab0-32fa-4e9a-8d1b-a113251e6689", action: "preview" }),
+        body: JSON.stringify({ task_id: privateReview?.task_id, voice_style: "energetic", action: "preview" }),
         cache: "no-store",
       });
       const data = await response.json();
@@ -177,7 +177,7 @@ export default function StudioVoicePage() {
       const response = await fetch("/api/studio/production/voice-preflight", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ task_id: "2ef3eab0-32fa-4e9a-8d1b-a113251e6689" }),
+        body: JSON.stringify({ task_id: privateReview?.task_id, voice_style: "energetic" }),
         cache: "no-store",
       });
       const data = await response.json();
@@ -201,6 +201,7 @@ export default function StudioVoicePage() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           task_id: preflight.task_id,
+          voice_style: "energetic",
           approved: true,
           approved_cost_usd: preflight.estimated_incremental_usd,
           script_sha256: preflight.script_sha256,
@@ -259,7 +260,7 @@ export default function StudioVoicePage() {
         <Link href="/studio" className="text-[10px] font-bold uppercase tracking-[.18em] text-[#765D4B] underline underline-offset-4">← Founder Studio</Link>
         <p className="mt-12 text-[10px] font-bold uppercase tracking-[.22em] text-[#765D4B]">Production tools · Voice</p>
         <h1 className="mt-3 text-6xl leading-[.9] [font-family:Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif]">FOUNDER VOICE.</h1>
-        <p className="mt-6 max-w-xl text-sm leading-7 text-[#514941]">Your cloned voice is available for narration. Verify access first, then generate a short sample when you're ready.</p>
+        <p className="mt-6 max-w-xl text-sm leading-7 text-[#514941]">Your reflective and energetic Founder voices are available for samples. Production narration is set to use the energetic voice.</p>
 
         <section className="mt-10 border border-[#CFC4B7] bg-[#F5F0E9] p-6 sm:p-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -298,10 +299,10 @@ export default function StudioVoicePage() {
 
         <section className="mt-5 border border-[#CFC4B7] bg-[#F5F0E9] p-6 sm:p-8">
           <p className="text-[9px] font-bold uppercase tracking-[.18em] text-[#765D4B]">Approved production · cost preflight</p>
-          <h2 className="mt-2 text-2xl font-semibold">Prepare Founder Voice narration</h2>
-          <p className="mt-3 text-sm leading-6 text-[#514941]">Review the exact Kar narration length and your ElevenLabs account allowance before any paid generation. The hard ceiling is 5,000 characters. Mini Kar remains caption-only until a separate voice is assigned.</p>
+          <h2 className="mt-2 text-2xl font-semibold">Prepare Kar’s energetic narration</h2>
+          <p className="mt-3 text-sm leading-6 text-[#514941]">Review the exact Kar’s energetic narration length and your ElevenLabs account allowance before any paid generation. The hard ceiling is 5,000 characters. Mini Kar remains caption-only until a separate voice is assigned.</p>
           <button onClick={previewProductionCost} disabled={preflightLoading} className="mt-5 border border-black px-5 py-4 text-[10px] font-bold uppercase tracking-[.16em] disabled:opacity-50">
-            {preflightLoading ? "Checking approved script and plan…" : "Preview production cost"}
+            {preflightLoading ? "Checking approved script and plan…" : "Preview energetic narration cost"}
           </button>
           {preflightError && <p className="mt-4 text-sm text-[#9A3D2D]" role="alert">{preflightError}</p>}
           {preflight && (
