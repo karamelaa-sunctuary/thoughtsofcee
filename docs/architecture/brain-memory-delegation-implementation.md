@@ -1,6 +1,6 @@
 # Brain, Shared Memory & Delegation — Implementation Blueprint
 
-**Status:** Architecture approved; private-schema database foundation deployed to Supabase Preview; Supabase Auth application integration and live model execution remain in progress/gated  
+**Status:** Architecture approved; private-schema database foundation deployed to Supabase; Brain chat persistence migration and route/UI are committed to the feature branch but the migration is not yet applied to the connected database  
 **Scope:** Preview branch only  
 **Owner:** Founder  
 **Principle:** The Brain coordinates; specialists contribute; the Review Board challenges; the founder decides.
@@ -11,7 +11,8 @@
 - `proxy.ts` validates that cookie for Studio pages and Studio API routes.
 - The Brain API route calls the Gemini Developer API using `gemini-3.5-flash` and the server-only `GEMINI_API_KEY`. Its free-tier request is verified; quota and availability remain subject to Google's limits. HTTP 429 does not trigger a paid fallback.
 - The Brain console is still a client-side UI; its conversation is held in React state and is not saved to the database.
-- Planning data and agent notes still use browser `localStorage`; persistent application-level memory and task workflows are not yet connected.
+- Approved organisational memory and versioned department instructions already have private-schema storage and owner-scoped RPCs. The Brain reads approved records as reference context. Conversation history is a separate private record and does not automatically become organisational memory.
+- Specialist delegation remains gated: six registry roles are present but disabled with zero model budget, empty tool allowlists, and no project scope. Do not enable them or issue paid specialist calls without a reviewed allowance and verified execution adapter.
 - The Preview branch now pins `@supabase/supabase-js` and `@supabase/ssr`, and includes a founder identity page plus SSR session helpers. Local dependency installation, environment configuration, and sign-in verification are still pending.
 - The Supabase project already has 11 public tables with RLS enabled. Their existing ownership model references `auth.users` through `user_id`; the Studio's custom HMAC cookie is not a Supabase Auth identity.
 - No secrets, model connections, paid services, or production changes are included in this blueprint.
@@ -180,3 +181,25 @@ The current Studio uses a custom HMAC session cookie, while the existing Supabas
 **Recommended path:** integrate a verified Supabase Auth founder identity on Preview, retain the Studio access gate as an additional layer during migration, then apply private-schema memory/task persistence with least-privilege policies. This avoids a broad service-role bypass and aligns with the existing ownership model.
 
 Founder approval for the Supabase Auth identity bridge and private-schema database foundation was given in chat on 22 Nov 2026. The first three migrations are now deployed to the Supabase project associated with Preview. The remaining operational prerequisite is configuring the Preview environment with the project URL and publishable key, and completing the auth UI/SSR integration. No service-role key is required in the browser. No production changes have been made.
+
+
+## 5. Brain conversation persistence — feature branch implementation
+
+The feature branch adds a dedicated private conversation store rather than mixing transcripts into organisational memory.
+
+- `private.brain_conversations`: Founder-owned conversation titles and timestamps.
+- `private.brain_messages`: Founder-owned user/assistant turns, model metadata, and usage metadata.
+- Public RPCs are callable only by authenticated users and use `auth.uid()`; clients cannot supply a user ID or access another Founder’s conversation.
+- RLS is enabled and direct table grants are revoked. All access is through security-definer RPCs with owner checks.
+- The API loads conversation history from Supabase, appends the latest user turn to the Gemini context, and saves the user/assistant pair after a successful response.
+- The console lists saved conversations and restores prior turns. A new session starts a separate conversation.
+- The migration is committed at `docs/migrations/20261130010000_brain_conversation_persistence.sql`. It has **not** been applied to the connected database. Until it is applied, the saved-conversation API returns a setup error and must not be represented as live.
+
+## 6. Remaining gates before Operational v1
+
+1. Apply and verify the conversation migration in the intended Preview database.
+2. Confirm the deployed Preview has valid Supabase Auth cookies, the Brain registry profile, and server-side Gemini credentials.
+3. Exercise create/list/load/save paths with two Founder-owned sessions and verify cross-user access is denied.
+4. Define an explicit total project/task spend allowance before enabling any of the six currently disabled specialists.
+5. Implement one server-side task execution gateway that checks role capability, project scope, action tier, cost/token/time limits, and a persisted Founder approval immediately before any RED action.
+6. Test a complete production flow, including revision, private MP4 review, and no-publication-by-default behaviour.
