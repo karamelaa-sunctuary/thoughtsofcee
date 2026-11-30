@@ -84,3 +84,5 @@ export function StudioVideoMaker(){
   <p className="mt-10 text-[10px] leading-5 text-[#766D64]">Browser support: Chrome / Edge recommended. First version exports WebM; MP4 conversion and editable timeline controls are future upgrades. All output remains private and requires Founder review.</p>
  </div></main>;
 }
+
+export default StudioVideoMaker;
