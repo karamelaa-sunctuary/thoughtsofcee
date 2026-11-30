@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import StudioVideoMaker from "../video-maker/page";
+import { StudioVideoMaker } from "../video-maker/page";
 import StudioBrand from "../StudioBrand";
 
 type Slide = { slide_number: number; dialogue: string; on_image_text: string; artwork_url: string | null; artwork_name: string };
