@@ -44,6 +44,7 @@ export default function BrainConsole({ configured }: { configured: boolean }) {
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [historyError, setHistoryError] = useState("");
+  const [historyAvailable, setHistoryAvailable] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -76,9 +77,11 @@ export default function BrainConsole({ configured }: { configured: boolean }) {
       if (!response.ok) throw new Error(data?.error || "Saved conversations could not be loaded.");
       const items = Array.isArray(data.conversations) ? data.conversations as Conversation[] : [];
       setConversations(items);
+      setHistoryAvailable(true);
       setHistoryError("");
       if (selectLatest && items.length) await selectConversation(items[0].id);
     } catch (e) {
+      setHistoryAvailable(false);
       setHistoryError(e instanceof Error ? e.message : "Saved conversations could not be loaded.");
     } finally {
       setHistoryLoading(false);
@@ -123,7 +126,7 @@ export default function BrainConsole({ configured }: { configured: boolean }) {
 
   return <section className="overflow-hidden border border-[#CFC4B7] bg-[#F5F0E9]">
     <div className="flex items-center justify-between border-b border-[#CFC4B7] px-4 py-4 sm:px-6">
-      <div><p className="text-[10px] font-bold uppercase tracking-[.17em]">Brain console</p><p className="mt-1 text-[10px] text-[#765D4B]">Supervised · saved to your private Founder workspace · approved shared memory when available</p></div>
+      <div><p className="text-[10px] font-bold uppercase tracking-[.17em]">Brain console</p><p className="mt-1 text-[10px] text-[#765D4B]">{historyAvailable ? "Supervised · saved to your private Founder workspace · approved shared memory when available" : "Supervised · private conversation storage setup required"}</p></div>
       <button onClick={reset} disabled={busy} className="flex items-center gap-2 text-[9px] font-bold uppercase tracking-[.12em] text-[#765D4B] disabled:opacity-40"><RotateCcw size={13}/> New session</button>
     </div>
     <div className="border-b border-[#CFC4B7] px-4 py-3 sm:px-6">
@@ -148,10 +151,10 @@ export default function BrainConsole({ configured }: { configured: boolean }) {
     <div className="border-t border-[#CFC4B7] p-4 sm:p-5">
       {!configured && <p className="mb-3 text-xs leading-5 text-[#765D4B]">Live AI chat needs a verified Founder session, an enabled Brain registry profile, and GEMINI_API_KEY on the server. Check the Studio and Vercel environment settings; never paste a key into this chat or browser code.</p>}
       <form onSubmit={(e) => { e.preventDefault(); void send(); }} className="flex items-end gap-2">
-        <textarea value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} rows={3} maxLength={3500} disabled={!configured || busy} placeholder="Give The Brain an objective, ask it to challenge an idea, or request a specialist work order…" className="min-h-[76px] flex-1 resize-y border border-[#CFC4B7] bg-white p-3 text-sm outline-none focus:border-[#765D4B] disabled:opacity-50"/>
-        <button type="submit" disabled={!configured || busy || !draft.trim()} aria-label="Send to The Brain" className="flex h-11 w-11 shrink-0 items-center justify-center bg-black text-white disabled:opacity-30"><ArrowUp size={18}/></button>
+        <textarea value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} rows={3} maxLength={3500} disabled={!configured || !historyAvailable || busy} placeholder="Give The Brain an objective, ask it to challenge an idea, or request a specialist work order…" className="min-h-[76px] flex-1 resize-y border border-[#CFC4B7] bg-white p-3 text-sm outline-none focus:border-[#765D4B] disabled:opacity-50"/>
+        <button type="submit" disabled={!configured || !historyAvailable || busy || !draft.trim()} aria-label="Send to The Brain" className="flex h-11 w-11 shrink-0 items-center justify-center bg-black text-white disabled:opacity-30"><ArrowUp size={18}/></button>
       </form>
-      <p className="mt-2 text-[9px] text-[#8A7A6B]">Enter to send · Shift + Enter for a new line · Conversations are saved privately to your Founder workspace. Approved project memory is read separately.</p>
+      <p className="mt-2 text-[9px] text-[#8A7A6B]">Enter to send · Shift + Enter for a new line · {historyAvailable ? "Conversations are saved privately to your Founder workspace. Approved project memory is read separately." : "Private conversation storage is not ready. The Brain will not send a Gemini request until it is available."}</p>
     </div>
   </section>;
 }
