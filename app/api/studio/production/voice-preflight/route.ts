@@ -11,10 +11,15 @@ const MODEL_ID = "eleven_multilingual_v2";
 function karDialogue(slides: unknown[]) {
   return slides.flatMap((slide: any) => {
     const dialogue = typeof slide?.dialogue === "string" ? slide.dialogue.trim() : "";
-    if (!/^Kar\s*:/i.test(dialogue)) return [];
-    const spoken = dialogue.replace(/^Kar\s*:\s*/i, "").replace(/^['"]|['"]$/g, "").trim();
+    if (!dialogue || /^Mini\\s+Kar\\s*:/i.test(dialogue)) return [];
+    // Match the Production Room storyboard: Mini Kar is explicitly tagged;
+    // all other approved dialogue belongs to Kar, with an optional "Kar:" prefix.
+    const spoken = dialogue
+      .replace(/^Kar\\s*:\\s*/i, "")
+      .replace(/^['"]|['"]$/g, "")
+      .trim();
     return spoken ? [spoken] : [];
-  }).join("\n\n");
+  }).join("\\n\\n");
 }
 
 export async function POST(request: Request) {
