@@ -1,6 +1,6 @@
 "use client";
 
-import { createElement, useEffect, useState } from "react";
+import { createElement, useCallback, useEffect, useState } from "react";
 import { ArrowUp, LoaderCircle, RotateCcw } from "lucide-react";
 
 type Message = { role: "user" | "assistant"; content: string; usage?: string };
@@ -49,24 +49,7 @@ export default function BrainConsole({ configured }: { configured: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function loadConversationList(selectLatest = true) {
-    setHistoryLoading(true);
-    try {
-      const response = await fetch("/api/studio/brain", { cache: "no-store" });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data?.error || "Saved conversations could not be loaded.");
-      const items = Array.isArray(data.conversations) ? data.conversations as Conversation[] : [];
-      setConversations(items);
-      setHistoryError("");
-      if (selectLatest && items.length) await selectConversation(items[0].id);
-    } catch (e) {
-      setHistoryError(e instanceof Error ? e.message : "Saved conversations could not be loaded.");
-    } finally {
-      setHistoryLoading(false);
-    }
-  }
-
-  async function selectConversation(id: string) {
+  const selectConversation = useCallback(async (id: string) => {
     try {
       const response = await fetch("/api/studio/brain?conversation_id=" + encodeURIComponent(id), { cache: "no-store" });
       const data = await response.json();
@@ -83,11 +66,28 @@ export default function BrainConsole({ configured }: { configured: boolean }) {
     } catch (e) {
       setHistoryError(e instanceof Error ? e.message : "Conversation could not be opened.");
     }
-  }
+  }, []);
+
+  const loadConversationList = useCallback(async (selectLatest = true) => {
+    setHistoryLoading(true);
+    try {
+      const response = await fetch("/api/studio/brain", { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data?.error || "Saved conversations could not be loaded.");
+      const items = Array.isArray(data.conversations) ? data.conversations as Conversation[] : [];
+      setConversations(items);
+      setHistoryError("");
+      if (selectLatest && items.length) await selectConversation(items[0].id);
+    } catch (e) {
+      setHistoryError(e instanceof Error ? e.message : "Saved conversations could not be loaded.");
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [selectConversation]);
 
   useEffect(() => {
     void loadConversationList(true);
-  }, []);
+  }, [loadConversationList]);
 
   async function send(value?: string) {
     const content = (value ?? draft).trim();
