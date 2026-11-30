@@ -5,7 +5,6 @@ import { getFounderContext } from "@/lib/supabase/founder";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const TASK_ID = "2ef3eab0-32fa-4e9a-8d1b-a113251e6689";
 const HARD_CHARACTER_LIMIT = 5000;
 const MODEL_ID = "eleven_multilingual_v2";
 
@@ -26,17 +25,23 @@ export async function POST(request: Request) {
   try { body = await request.json(); } catch {
     return NextResponse.json({ error: "A valid JSON request is required." }, { status: 400 });
   }
-  if (body?.task_id !== TASK_ID) {
-    return NextResponse.json({ error: "This preflight is restricted to the currently approved production." }, { status: 403 });
+  const { data: job, error: jobError } = await founder.supabase.from("studio_production_jobs")
+    .select("id,task_id,project_id,manifest").eq("user_id", founder.userId)
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const taskId = String(job?.task_id || "");
+  if (jobError || !job || !taskId || body?.task_id !== taskId || job.manifest?.publication_status !== "private") {
+    return NextResponse.json({ error: "The latest private production could not be verified. Refresh Founder Voice and try again." }, { status: 409 });
   }
-
+  const voiceStyle = body?.voice_style === "energetic" ? "energetic" : "reflective";
   const apiKey = process.env.ELEVENLABS_API_KEY;
-  const voiceId = process.env.ELEVENLABS_FOUNDER_VOICE_ID;
+  const voiceId = voiceStyle === "energetic"
+    ? process.env.ELEVENLABS_FOUNDER_ENERGETIC_VOICE_ID || "i1JTUHMWfawsvIufkscM"
+    : process.env.ELEVENLABS_FOUNDER_VOICE_ID;
   if (!apiKey || !voiceId) {
     return NextResponse.json({ error: "ElevenLabs key or Founder Voice ID is not configured." }, { status: 503 });
   }
 
-  const { data: review, error: reviewError } = await founder.supabase.rpc("studio_content_review_get", { p_task_id: TASK_ID });
+  const { data: review, error: reviewError } = await founder.supabase.rpc("studio_content_review_get", { p_task_id: taskId });
   if (reviewError || !review?.task || !review?.package) {
     return NextResponse.json({ error: "The approved script could not be retrieved." }, { status: 404 });
   }
@@ -45,7 +50,7 @@ export async function POST(request: Request) {
   }
 
   const { data: draft, error: draftError } = await founder.supabase
-    .from("website_content").select("id,status").eq("task_id", TASK_ID).maybeSingle();
+    .from("website_content").select("id,status").eq("task_id", taskId).maybeSingle();
   if (draftError || !draft || draft.status !== "draft") {
     return NextResponse.json({ error: "The private website draft is missing or is no longer private." }, { status: 409 });
   }
@@ -114,10 +119,11 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     ok: true,
-    task_id: TASK_ID,
+    task_id: taskId,
+    voice_style: voiceStyle,
     script_sha256: createHash("sha256").update(narration).digest("hex"),
     title: String(review.task.title || "Approved production"),
-    voice: "Founder Voice",
+    voice: voiceStyle === "energetic" ? "Founder Voice · Energetic" : "Founder Voice · Reflective",
     voice_id: voiceId,
     model_id: MODEL_ID,
     narration_scope: "Kar dialogue only; Mini Kar dialogue remains caption-only until a separate voice is assigned.",
