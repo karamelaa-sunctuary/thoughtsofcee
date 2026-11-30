@@ -8,7 +8,7 @@ type Review = { job_id:string; task_id:string; title:string; slides:Slide[]; aud
 
 const W=1080, H=1920;
 function wrap(ctx:CanvasRenderingContext2D, text:string, max:number) {
-  const words=text.split(/\\s+/); const lines:string[]=[]; let line="";
+  const words=text.split(/\s+/); const lines:string[]=[]; let line="";
   for(const word of words){const next=line?line+" "+word:word;if(ctx.measureText(next).width>max&&line){lines.push(line);line=word;}else line=next;}
   if(line)lines.push(line);return lines;
 }
@@ -49,7 +49,7 @@ export default function StudioVideoMaker(){
       const fade=ctx.createLinearGradient(0,H*.55,0,H);fade.addColorStop(0,"rgba(0,0,0,0)");fade.addColorStop(1,"rgba(0,0,0,.78)");ctx.fillStyle=fade;ctx.fillRect(0,0,W,H);
       ctx.textAlign="center";ctx.fillStyle="#fff";ctx.shadowColor="rgba(0,0,0,.35)";ctx.shadowBlur=8;
       if(headline.trim()){ctx.font="bold 42px Arial";ctx.fillText(headline.trim().toUpperCase().slice(0,52),W/2,150);}
-      const copy=(slides[idx].on_image_text||slides[idx].dialogue.replace(/^(Kar|Mini Kar):\\s*/i,"")).trim();
+      const copy=(slides[idx].on_image_text||slides[idx].dialogue.replace(/^(Kar|Mini Kar):\s*/i,"")).trim();
       ctx.font="bold 62px Arial";const lines=wrap(ctx,copy,850).slice(0,5);const lineH=82;let y=H-260-(lines.length-1)*lineH/2;
       lines.forEach(line=>{ctx.fillText(line,W/2,y);y+=lineH;});
       ctx.shadowBlur=0;ctx.fillStyle="rgba(255,255,255,.78)";ctx.font="24px Arial";ctx.fillText("THOUGHTS OF CEE",W/2,H-90);
@@ -71,7 +71,7 @@ export default function StudioVideoMaker(){
    <section className="mt-8 grid gap-6 md:grid-cols-[1fr_320px]"><div className="border border-[#CFC4B7] bg-[#F5F0E9] p-6">
     <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#765D4B]">Current private production</p><h2 className="mt-2 text-2xl font-semibold">{review.title}</h2><p className="mt-2 text-xs text-[#6B625A]">{review.slides.length} scenes · {review.audio_url?`${Math.round(review.duration_seconds)} sec narration ready`:"Energetic narration pending"} · 9:16</p>
     <label className="mt-6 block text-[10px] font-bold uppercase tracking-wider text-[#765D4B]">Video headline</label><input value={headline} onChange={e=>setHeadline(e.target.value)} maxLength={52} className="mt-2 w-full border border-[#CFC4B7] bg-[#EAE4DB] p-3 text-sm"/>
-    <label className="mt-5 block text-[10px] font-bold uppercase tracking-wider text-[#765D4B]">Include Kar narration</label><input type="checkbox" checked={includeVoice} onChange={e=>setIncludeVoice(e.target.checked)} className="mt-2"/> <span className="text-sm">Use existing private voice track</span>
+    <label className="mt-5 block text-[10px] font-bold uppercase tracking-wider text-[#765D4B]">Include Kar narration</label><input type="checkbox" checked={includeVoice} disabled className="mt-2"/> <span className="text-sm">Use existing private voice track</span>
     <p className="mt-5 text-xs leading-5 text-[#6B625A]">Approved artwork is used as still scenes with simple editorial cuts and text overlays. Kar’s energetic narration is required and mixed into the browser recording. The render remains locked until the voice track is ready.</p>
     <button onClick={render} disabled={rendering || !review.audio_url || review.voice_status!=="rendered_private"} className="mt-7 bg-black px-6 py-4 text-[10px] font-bold uppercase tracking-[.16em] text-[#EAE4DB] disabled:opacity-50">{rendering?"Rendering privately…":review.audio_url?"Render private video":"Waiting for Kar’s energetic voice"}</button>
     {rendering&&<div className="mt-4"><div className="h-2 bg-[#D8CFC5]"><div className="h-2 bg-black transition-all" style={{width:progress+"%"}}/></div><p className="mt-2 text-xs text-[#765D4B]">{status} {progress}%</p></div>}
