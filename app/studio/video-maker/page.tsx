@@ -18,7 +18,8 @@ function drawCover(ctx:CanvasRenderingContext2D,img:HTMLImageElement){
 }
 function loadImage(src:string){return new Promise<HTMLImageElement>((resolve,reject)=>{const img=new Image();img.crossOrigin="anonymous";img.onload=()=>resolve(img);img.onerror=()=>reject(new Error("An approved artwork image could not be loaded. Check storage access and try again."));img.src=src;});}
 
-export default function StudioVideoMaker(){
+export function StudioVideoMaker(){
+
  const [review,setReview]=useState<Review|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(""),[status,setStatus]=useState(""),[rendering,setRendering]=useState(false),[progress,setProgress]=useState(0),[includeVoice,setIncludeVoice]=useState(true),[headline,setHeadline]=useState(""),[subline,setSubline]=useState(""),[preview,setPreview]=useState<string|null>(null);
  const canvasRef=useRef<HTMLCanvasElement>(null);
  useEffect(()=>{let active=true;fetch("/api/studio/production/review",{cache:"no-store"}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||"Private production could not be loaded.");if(active){setReview(d);setHeadline(d.title||"");}}).catch(e=>active&&setError(e.message||"Could not load production.")).finally(()=>active&&setLoading(false));return()=>{active=false;};},[]);
