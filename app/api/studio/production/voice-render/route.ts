@@ -108,7 +108,7 @@ export async function POST(request: Request) {
   }
 
   const { data: job, error: jobError } = await founder.supabase
-    .from("studio_production_jobs").select("id,project_id,manifest").eq("task_id", taskId).single();
+    .from("studio_production_jobs").select("id,project_id,manifest").eq("task_id", taskId).eq("user_id", founder.userId).single();
   if (jobError || !job) return NextResponse.json({ error: "The private production job could not be found." }, { status: 404 });
 
   const subscriptionResponse = await fetch("https://api.elevenlabs.io/v1/user/subscription", {
