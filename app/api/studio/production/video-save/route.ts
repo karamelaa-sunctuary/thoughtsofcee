@@ -4,7 +4,6 @@ import { getFounderContext } from "@/lib/supabase/founder";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const JOB_ID = "557f1bad-ccfe-4f0d-a764-6480b3218040";
 const MAX_BYTES = 80 * 1024 * 1024;
 
 export async function POST(request: Request) {
@@ -13,14 +12,16 @@ export async function POST(request: Request) {
   const form = await request.formData().catch(() => null);
   const file = form?.get("video");
   const title = String(form?.get("title") || "Thoughts of Cee private preview").slice(0, 120);
+  const jobId = String(form?.get("job_id") || "");
   if (!(file instanceof File)) return NextResponse.json({ error: "A rendered video file is required." }, { status: 400 });
   if (!file.type.startsWith("video/webm") || file.size < 1000 || file.size > MAX_BYTES) {
     return NextResponse.json({ error: "Upload a valid WebM video between 1 KB and 80 MB." }, { status: 413 });
   }
+  if (!jobId) return NextResponse.json({ error: "The private production ID is required." }, { status: 400 });
   const { data: job, error: jobError } = await founder.supabase.from("studio_production_jobs")
-    .select("id,project_id,manifest").eq("id", JOB_ID).eq("user_id", founder.userId).single();
-  if (jobError || !job || job.manifest?.publication_status !== "private") {
-    return NextResponse.json({ error: "The target production is unavailable or is no longer private." }, { status: 409 });
+    .select("id,project_id,manifest").eq("id", jobId).eq("user_id", founder.userId).single();
+  if (jobError || !job || job.manifest?.publication_status !== "private" || job.manifest?.voice?.status !== "rendered_private") {
+    return NextResponse.json({ error: "The target production is unavailable, is no longer private, or its energetic narration is not ready." }, { status: 409 });
   }
   const base = `${founder.userId}/${job.project_id}/${job.id}`;
   const path = `${base}/video-preview-${Date.now()}.webm`;
