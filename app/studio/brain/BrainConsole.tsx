@@ -107,7 +107,7 @@ export default function BrainConsole({ configured }: { configured: boolean }) {
       if (!response.ok) throw new Error(data?.error || "The Brain could not respond.");
       const notice = data.truncated ? "\n\n**Response limit reached:** this answer may be incomplete. Ask me to continue." : "";
       const memoryNote = data.memory === "connected" ? "\n\n_Shared approved project memory: connected._" : "\n\n_Shared project memory: unavailable for this request._";
-      const usage = `Model: ${data.model || "Gemini"} · Tokens: ${data.usage?.totalTokenCount ?? "not reported"} · Estimated max: ${data.budget?.estimatedMaxUsd ?? "—"} / ${data.budget?.limitUsd ?? "—"}`;
+      const usage = `Model: ${data.model || "Gemini"} · Tokens: ${data.usage?.totalTokenCount ?? "not reported"} · Estimated max (USD): ${data.budget?.estimatedMaxUsd ?? "—"} / ${data.budget?.limitUsd ?? "—"}`;
       setConversationId(data.conversation_id || conversationId);
       setMessages([...next, { role: "assistant", content: data.reply + notice + memoryNote, usage }]);
       void loadConversationList(false);
