@@ -171,7 +171,7 @@ export async function POST(request: Request) {
     if (error || !Array.isArray(data)) return NextResponse.json({ error: "Conversation not found or not accessible." }, { status: 404 });
     history = data
       .filter((item: Record<string, unknown>) => (item.role === "user" || item.role === "assistant") && typeof item.content === "string")
-      .map((item: Record<string, unknown>) => ({ role: item.role as "user" | "assistant", content: String(item.content) }))
+      .map((item: Record<string, unknown>): ChatMessage => ({ role: item.role as ChatMessage["role"], content: String(item.content) }))
       .slice(- (MAX_MESSAGES - 1));
   }
 
