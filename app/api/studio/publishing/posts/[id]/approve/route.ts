@@ -37,9 +37,6 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   }
 
   const media = Array.isArray(post.media) ? post.media as Array<{ type: string; url: string }> : [];
-  const assetInput = media.map((item) => item.type === "video"
-    ? `{ video: { url: "${item.url}" } }`
-    : `{ image: { url: "${item.url}" } }`).join(", ");
   const query = `mutation FounderApprovedSchedule($input: CreatePostInput!) {
     createPost(input: $input) {
       ... on PostActionSuccess { post { id text dueAt status } }
@@ -91,7 +88,10 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     }
     return NextResponse.json({ ok: true, scheduled: true, published: false, bufferPostId: created.id, dueAt: created.dueAt ?? dueAt.toISOString() });
   } catch (error) {
-    await founder.supabase.from("approvals").update({ status: "pending", reviewed_at: null }).eq("id", approval.id).eq("user_id", founder.userId);
-    return NextResponse.json({ error: safeErrorMessage(error) }, { status: 503 });
+    await founder.supabase.from("social_posts").update({
+      metadata: { ...(post.metadata ?? {}), publishing_state: "schedule_result_unknown", schedule_error_at: new Date().toISOString() },
+      updated_at: new Date().toISOString(),
+    }).eq("id", id).eq("user_id", founder.userId);
+    return NextResponse.json({ error: safeErrorMessage(error), manualCheckRequired: true, message: "Founder approval remains recorded to prevent duplicate scheduling. Check Buffer before retrying." }, { status: 503 });
   }
 }
