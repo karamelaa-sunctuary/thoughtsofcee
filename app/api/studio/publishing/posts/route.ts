@@ -17,14 +17,25 @@ export async function GET() {
   if (error) return NextResponse.json({ error: "Publishing queue could not be loaded." }, { status: 503 });
   const items = await Promise.all((data ?? []).map(async (post) => {
     const assetIds = Array.isArray(post.metadata?.asset_ids) ? post.metadata.asset_ids.filter((value: unknown): value is string => typeof value === "string") : [];
-    if (!assetIds.length) return { ...post, media_preview: [] };
+    const videoJobId = typeof post.metadata?.video_job_id === "string" ? post.metadata.video_job_id : "";
+    if (!assetIds.length && !videoJobId) return { ...post, media_preview: [], video_preview: null };
     const { data: assets } = await founder.supabase.from("studio_assets")
       .select("id,storage_path,file_name,character_name").eq("user_id", founder.userId).in("id", assetIds);
     const previews = await Promise.all((assets ?? []).map(async (asset) => {
       const { data: signed } = await founder.supabase.storage.from("studio-assets").createSignedUrl(asset.storage_path, 3600);
       return { id: asset.id, file_name: asset.character_name || asset.file_name, url: signed?.signedUrl ?? null };
     }));
-    return { ...post, media_preview: previews };
+    let videoPreview = null;
+    if (videoJobId) {
+      const { data: job } = await founder.supabase.from("studio_production_jobs").select("manifest")
+        .eq("id", videoJobId).eq("user_id", founder.userId).maybeSingle();
+      const videoPath = typeof job?.manifest?.video?.storage_path === "string" ? job.manifest.video.storage_path : "";
+      if (videoPath) {
+        const { data: signedVideo } = await founder.supabase.storage.from("studio-production").createSignedUrl(videoPath, 3600);
+        videoPreview = signedVideo?.signedUrl ?? null;
+      }
+    }
+    return { ...post, media_preview: previews, video_preview: videoPreview };
   }));
   return NextResponse.json({ items, publishingEnabled: false });
 }
