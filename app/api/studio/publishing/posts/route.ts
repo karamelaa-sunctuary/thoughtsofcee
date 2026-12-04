@@ -29,8 +29,9 @@ export async function POST(request: Request) {
   const organizationId = typeof body?.organizationId === "string" ? body.organizationId.trim() : "";
   const caption = typeof body?.caption === "string" ? body.caption.trim() : "";
   const scheduledAt = typeof body?.scheduledAt === "string" ? new Date(body.scheduledAt) : null;
+  const assetIds = Array.isArray(body?.assetIds) ? body.assetIds.filter((id: unknown): id is string => typeof id === "string") : [];
 
-  if (!PLATFORMS.has(platform) || !channelId || !organizationId || !caption || caption.length > 5000) {
+  if (!PLATFORMS.has(platform) || !channelId || !organizationId || !caption || caption.length > 5000 || assetIds.length > 10 || assetIds.some((id: string) => !/^[0-9a-f-]{36}$/i.test(id))) {
     return NextResponse.json({ error: "Choose a supported platform, connected channel, organisation and caption (up to 5,000 characters)." }, { status: 400 });
   }
   if (!/^[A-Za-z0-9_:-]+$/.test(organizationId) || !/^[A-Za-z0-9_:-]+$/.test(channelId)) {
@@ -61,16 +62,27 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: safeErrorMessage(error) }, { status: 503 });
   }
 
+  let approvedAssets: Array<{ id: string; file_name: string; mime_type: string; size_bytes: number }> = [];
+  if (assetIds.length) {
+    const { data, error } = await founder.supabase.from("studio_assets")
+      .select("id,file_name,mime_type,size_bytes")
+      .eq("user_id", founder.userId).eq("approval_status", "approved").in("id", assetIds);
+    if (error || !data || data.length !== assetIds.length) {
+      return NextResponse.json({ error: "Every selected image must be an approved asset in your Creative Library." }, { status: 400 });
+    }
+    approvedAssets = data;
+  }
+
   const now = new Date().toISOString();
   const { data: post, error: postError } = await founder.supabase.from("social_posts").insert({
     user_id: founder.userId, platform, caption, scheduled_at: scheduledAt.toISOString(),
-    status: "pending_approval", media: [],
+    status: "pending_approval", media: approvedAssets.map((asset) => ({ asset_id: asset.id, type: "image", file_name: asset.file_name, mime_type: asset.mime_type, size_bytes: asset.size_bytes })),
     metadata: {
       provider: "buffer", buffer_channel_id: channelId, buffer_organization_id: organizationId,
       founder_approval_required: true, publishing_state: "awaiting_founder_approval",
       created_from: "founder_studio", content_type: "text",
       buffer_channel_name: channel.name, buffer_channel_type: channel.type ?? null,
-      scheduling_type: schedulingType,
+      scheduling_type: schedulingType, asset_ids: approvedAssets.map((asset) => asset.id),
     },
     created_at: now, updated_at: now,
   }).select("id").single();
