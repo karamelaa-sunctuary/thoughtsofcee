@@ -520,17 +520,17 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
 
       // Do not proxy rendered video through a Vercel function; request bodies are much smaller than media files.
       // Create a one-use upload token, send the binary directly to private Supabase Storage, then finalize the manifest.
-      const mimeType = blob.type.toLowerCase().split(";")[0] || "video/webm";
+      const uploadMimeType = blob.type.toLowerCase().split(";")[0] || "video/webm";
       const prepareResponse = await fetch("/api/studio/production/video-save", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "prepare", job_id: review.job_id, mime_type: mimeType, size_bytes: blob.size }),
+        body: JSON.stringify({ action: "prepare", job_id: review.job_id, mime_type: uploadMimeType, size_bytes: blob.size }),
       });
       const prepared = await readApiResponse(prepareResponse, "Preparing the private video upload");
       if (!prepared.path || !prepared.token) throw new Error("The secure upload link was incomplete.");
 
       const supabase = createClient();
       const { error: uploadError } = await supabase.storage.from("studio-production")
-        .uploadToSignedUrl(prepared.path, prepared.token, blob, { contentType: mimeType, upsert: false });
+        .uploadToSignedUrl(prepared.path, prepared.token, blob, { contentType: uploadMimeType, upsert: false });
       if (uploadError) throw new Error("The private storage upload failed: " + uploadError.message);
 
       setMessage("Video uploaded privately. Finalizing your new version…");
@@ -538,7 +538,7 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "complete", job_id: review.job_id, path: prepared.path,
-          mime_type: mimeType, size_bytes: blob.size, title: settings.title || review.title,
+          mime_type: uploadMimeType, size_bytes: blob.size, title: settings.title || review.title,
         }),
       });
       const saved = await readApiResponse(completeResponse, "Finalizing your private video");
