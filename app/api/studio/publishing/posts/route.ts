@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
 import { getFounderContext } from "@/lib/supabase/founder";
 import { bufferGraphQL, safeErrorMessage } from "@/lib/studio/buffer";
 
@@ -53,6 +54,8 @@ export async function POST(request: Request) {
   const scheduledAt = typeof body?.scheduledAt === "string" ? new Date(body.scheduledAt) : null;
   const assetIds = Array.isArray(body?.assetIds) ? body.assetIds.filter((id: unknown): id is string => typeof id === "string") : [];
   const videoJobId = typeof body?.videoJobId === "string" ? body.videoJobId.trim() : "";
+  const contentTitle = typeof body?.contentTitle === "string" ? body.contentTitle.trim().slice(0, 120) : "";
+  const requestedContentPieceId = typeof body?.contentPieceId === "string" ? body.contentPieceId.trim() : "";
 
   if (!PLATFORMS.has(platform) || !channelId || !organizationId || !caption || caption.length > 5000 || assetIds.length > 10 || assetIds.some((id: string) => !/^[0-9a-f-]{36}$/i.test(id)) || (videoJobId && !/^[0-9a-f-]{36}$/i.test(videoJobId)) || (videoJobId && assetIds.length > 0)) {
     return NextResponse.json({ error: "Choose a supported platform, connected channel, organisation and caption (up to 5,000 characters)." }, { status: 400 });
@@ -96,6 +99,15 @@ export async function POST(request: Request) {
     approvedAssets = data;
   }
 
+  let contentPieceId = randomUUID();
+  if (requestedContentPieceId) {
+    const { data: existingPiece, error: pieceError } = await founder.supabase.from("social_posts")
+      .select("id").eq("user_id", founder.userId)
+      .eq("metadata->>content_piece_id", requestedContentPieceId).limit(1).maybeSingle();
+    if (pieceError || !existingPiece) return NextResponse.json({ error: "That content piece is not available to this Founder." }, { status: 404 });
+    contentPieceId = requestedContentPieceId;
+  }
+
   let approvedVideo: { id: string; title: string; mime_type: string; size_bytes: number } | null = null;
   if (videoJobId) {
     const { data: job, error: jobError } = await founder.supabase.from("studio_production_jobs")
@@ -122,6 +134,7 @@ export async function POST(request: Request) {
       created_from: "founder_studio", content_type: approvedVideo ? "video" : approvedAssets.length ? "image" : "text",
       buffer_channel_name: channelName, buffer_channel_type: channelType,
       scheduling_type: schedulingType, asset_ids: approvedAssets.map((asset) => asset.id), video_job_id: approvedVideo?.id ?? null,
+      content_piece_id: contentPieceId, content_piece_title: contentTitle,
     },
     created_at: now, updated_at: now,
   }).select("id").single();
@@ -134,5 +147,5 @@ export async function POST(request: Request) {
     await founder.supabase.from("social_posts").delete().eq("id", post.id).eq("user_id", founder.userId);
     return NextResponse.json({ error: "The approval record could not be created. No post was queued." }, { status: 503 });
   }
-  return NextResponse.json({ ok: true, id: post.id, status: "pending_approval", published: false }, { status: 201 });
+  return NextResponse.json({ ok: true, id: post.id, contentPieceId, status: "pending_approval", published: false }, { status: 201 });
 }
