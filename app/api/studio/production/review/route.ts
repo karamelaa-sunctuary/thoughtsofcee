@@ -53,6 +53,11 @@ export async function PATCH(request: Request) {
     position_y: number(slide?.position_y, 0, 100, 50),
     image_fit: slide?.image_fit === "contain" ? "contain" : "cover",
     show_speaker: slide?.show_speaker !== false,
+    text_x: number(slide?.text_x, 0, 100, 50),
+    text_y: number(slide?.text_y, 0, 100, 50),
+    text_rotation: number(slide?.text_rotation, -45, 45, 0),
+    speaker_x: number(slide?.speaker_x, 0, 100, 18),
+    speaker_y: number(slide?.speaker_y, 0, 100, 88),
   }));
   const assetIds = Array.from(new Set(slides.map((slide: any) => slide.asset_id).filter(Boolean)));
   if (assetIds.length) {
@@ -72,6 +77,12 @@ export async function PATCH(request: Request) {
   const editorState = {
     version: 1,
     title: typeof input.title === "string" ? input.title.slice(0, 120) : "Thoughts of Cee",
+    title_x: number(input.title_x, 0, 100, 50),
+    title_y: number(input.title_y, 0, 100, 8),
+    brand_x: number(input.brand_x, 0, 100, 50),
+    brand_y: number(input.brand_y, 0, 100, 5),
+    caption_x: number(input.caption_x, 0, 100, 50),
+    caption_y: number(input.caption_y, 0, 100, 91),
     fontFamily,
     fontSize: number(input.fontSize, 28, 104, 62),
     fontWeight: input.fontWeight === "normal" ? "normal" : "bold",
