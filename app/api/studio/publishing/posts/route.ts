@@ -41,13 +41,17 @@ export async function POST(request: Request) {
   }
 
   try {
-    const data = await bufferGraphQL<{ channels?: Array<{ id: string; service: string; name: string }> }>(
+    const data = await bufferGraphQL<{ channels?: Array<{ id: string; service: string; name: string; type?: string | null; hasActiveMemberDevice?: boolean | null }> }>(
       `query FounderStudioVerifyChannel {
-        channels(input: { organizationId: ${JSON.stringify(organizationId)} }) { id service name }
+        channels(input: { organizationId: ${JSON.stringify(organizationId)} }) { id service name type hasActiveMemberDevice }
       }`,
     );
     const channel = data.channels?.find((item) => item.id === channelId && item.service.toLowerCase() === platform);
     if (!channel) return NextResponse.json({ error: "That channel is not connected to this Buffer organisation." }, { status: 400 });
+    if (((platform === "instagram" && channel.type === "profile") || (platform === "facebook" && channel.type === "group")) && channel.hasActiveMemberDevice === false) {
+      return NextResponse.json({ error: "This channel requires reminder publishing, but Buffer reports no active member device. Set up Buffer mobile notifications before preparing posts." }, { status: 409 });
+    }
+    const schedulingType = (platform === "instagram" && channel.type === "profile") || (platform === "facebook" && channel.type === "group") ? "notification" : "automatic";
   } catch (error) {
     return NextResponse.json({ error: safeErrorMessage(error) }, { status: 503 });
   }
@@ -60,6 +64,8 @@ export async function POST(request: Request) {
       provider: "buffer", buffer_channel_id: channelId, buffer_organization_id: organizationId,
       founder_approval_required: true, publishing_state: "awaiting_founder_approval",
       created_from: "founder_studio", content_type: "text",
+      buffer_channel_name: channel.name, buffer_channel_type: channel.type ?? null,
+      scheduling_type: schedulingType,
     },
     created_at: now, updated_at: now,
   }).select("id").single();
