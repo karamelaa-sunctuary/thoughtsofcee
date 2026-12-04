@@ -1,0 +1,634 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+
+type Word = { text: string; start: number; end: number };
+type Slide = {
+  slide_number: number;
+  dialogue: string;
+  on_image_text: string;
+  artwork_url: string | null;
+  artwork_name: string;
+  artwork_asset_id?: string | null;
+};
+type Review = {
+  job_id: string;
+  title: string;
+  slides: Slide[];
+  audio_url: string | null;
+  words: Word[];
+  voice_status: string;
+  mini_kar_audio_url: string | null;
+  mini_kar_words: Word[];
+  mini_kar_voice?: { name?: string; status?: string } | null;
+  video_url?: string | null;
+  video_download_url?: string | null;
+  video_mime_type?: string;
+  video_versions?: Array<{ version?: number; title?: string; mime_type?: string; rendered_at?: string; storage_path?: string; signed_url?: string | null }>;
+  editor_state?: any;
+};
+type Asset = { id: string; file_name: string; mime_type: string; signed_url: string | null; character_name?: string | null };
+type SceneEdit = {
+  slide_number: number; asset_id: string | null; screen_text: string; caption_text: string; duration_seconds: number;
+  zoom: number; position_x: number; position_y: number; image_fit: "cover" | "contain"; show_speaker: boolean;
+};
+type EditorState = {
+  version: number; title: string; fontFamily: string; fontSize: number; fontWeight: "normal" | "bold";
+  fontColor: string; textAlign: "left" | "center" | "right"; textPosition: "top" | "center" | "bottom";
+  textAnimation: "none" | "fade" | "typewriter"; overlayOpacity: number; showBrand: boolean;
+  showDialogueCaptions: boolean; karVolume: number; miniVolume: number; musicVolume: number;
+  musicFadeIn: number; musicFadeOut: number;
+  soundtrack: { storage_path: string; title: string; mime_type: string; rights_confirmed: boolean; signed_url?: string | null } | null;
+  slides: SceneEdit[];
+};
+type Clip = { start: number; end: number; words: Word[] };
+type TimelineScene = { slide: Slide; edit: SceneEdit; image: HTMLImageElement; clip: Clip | null; speaker: "kar" | "mini" | "none"; start: number; duration: number };
+
+const FONT_OPTIONS = ["Arial", "Georgia", "Impact", "Courier New", "Trebuchet MS", "Times New Roman"];
+const DEFAULTS = {
+  fontFamily: "Arial", fontSize: 62, fontWeight: "bold" as const, fontColor: "#FFFFFF",
+  textAlign: "center" as const, textPosition: "center" as const, textAnimation: "typewriter" as const,
+  overlayOpacity: 0.32, showBrand: true, showDialogueCaptions: true,
+  karVolume: 0.85, miniVolume: 0.85, musicVolume: 0.18, musicFadeIn: 1.2, musicFadeOut: 2,
+};
+
+function defaultState(review: Review): EditorState {
+  const saved = review.editor_state || {};
+  const baseSlides: SceneEdit[] = review.slides.map((slide) => {
+    const previous = Array.isArray(saved.slides) ? saved.slides.find((item: any) => Number(item.slide_number) === slide.slide_number) : null;
+    return {
+      slide_number: slide.slide_number,
+      asset_id: previous?.asset_id || slide.artwork_asset_id || null,
+      screen_text: typeof previous?.screen_text === "string" ? previous.screen_text : slide.on_image_text,
+      caption_text: typeof previous?.caption_text === "string" ? previous.caption_text : slide.dialogue.replace(/^(Mini\s+Kar|Kar)\s*:\s*/i, ""),
+      duration_seconds: Number(previous?.duration_seconds || 5),
+      zoom: Number(previous?.zoom || 1.04),
+      position_x: Number(previous?.position_x ?? 50),
+      position_y: Number(previous?.position_y ?? 50),
+      image_fit: previous?.image_fit === "contain" ? "contain" : "cover",
+      show_speaker: previous?.show_speaker !== false,
+    };
+  });
+  const orderedSavedSlides = Array.isArray(saved.slides) && saved.slides.length
+    ? saved.slides.map((item: any) => baseSlides.find((slide) => slide.slide_number === Number(item.slide_number))).filter((slide: SceneEdit | undefined): slide is SceneEdit => Boolean(slide))
+    : baseSlides;
+  return {
+    version: 1,
+    title: typeof saved.title === "string" ? saved.title : review.title,
+    fontFamily: FONT_OPTIONS.includes(saved.fontFamily) ? saved.fontFamily : DEFAULTS.fontFamily,
+    fontSize: Number(saved.fontSize || DEFAULTS.fontSize),
+    fontWeight: saved.fontWeight === "normal" ? "normal" : "bold",
+    fontColor: /^#[0-9a-f]{6}$/i.test(saved.fontColor || "") ? saved.fontColor : DEFAULTS.fontColor,
+    textAlign: ["left", "center", "right"].includes(saved.textAlign) ? saved.textAlign : DEFAULTS.textAlign,
+    textPosition: ["top", "center", "bottom"].includes(saved.textPosition) ? saved.textPosition : DEFAULTS.textPosition,
+    textAnimation: ["none", "fade", "typewriter"].includes(saved.textAnimation) ? saved.textAnimation : DEFAULTS.textAnimation,
+    overlayOpacity: Number(saved.overlayOpacity ?? DEFAULTS.overlayOpacity),
+    showBrand: saved.showBrand !== false,
+    showDialogueCaptions: saved.showDialogueCaptions !== false,
+    karVolume: Number(saved.karVolume ?? DEFAULTS.karVolume),
+    miniVolume: Number(saved.miniVolume ?? DEFAULTS.miniVolume),
+    musicVolume: Number(saved.musicVolume ?? DEFAULTS.musicVolume),
+    musicFadeIn: Number(saved.musicFadeIn ?? DEFAULTS.musicFadeIn),
+    musicFadeOut: Number(saved.musicFadeOut ?? DEFAULTS.musicFadeOut),
+    soundtrack: saved.soundtrack?.storage_path ? saved.soundtrack : null,
+    slides: orderedSavedSlides,
+
+  };
+}
+
+function tokens(value: string) {
+  return (value.toLowerCase().replace(/[’‘]/g, "'").match(/[a-z0-9]+(?:'[a-z0-9]+)?/g) || []).map((token) => token.replace(/'/g, ""));
+}
+function editDistance(a: string[], b: string[]) {
+  let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i++) {
+    const current = [i];
+    for (let j = 1; j <= b.length; j++) current[j] = Math.min(current[j - 1] + 1, previous[j] + 1, previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    previous = current;
+  }
+  return previous[b.length];
+}
+function findClip(dialogue: string, words: Word[], cursor: number): Clip | null {
+  const expected = tokens(dialogue.replace(/^Mini\s+Kar\s*:\s*/i, "").replace(/^Kar\s*:\s*/i, ""));
+  if (!expected.length) return null;
+  const actual = words.map((word) => tokens(word.text)[0] || "");
+  let best: { start: number; end: number; score: number } | null = null;
+  const tolerance = Math.max(2, Math.ceil(expected.length * 0.12));
+  for (let start = cursor; start < actual.length; start++) {
+    for (let length = Math.max(1, expected.length - tolerance); length <= expected.length + tolerance && start + length <= actual.length; length++) {
+      const candidate = actual.slice(start, start + length);
+      const score = 1 - editDistance(expected, candidate) / Math.max(expected.length, candidate.length);
+      if (!best || score > best.score) best = { start, end: start + length, score };
+      if (score === 1) break;
+    }
+    if (best?.score === 1) break;
+  }
+  if (!best || best.score < 0.78) return null;
+  const selected = words.slice(best.start, best.end);
+  return selected.length ? { start: selected[0].start, end: selected[selected.length - 1].end, words: selected } : null;
+}
+function loadImage(src: string) {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new Image();
+    image.crossOrigin = "anonymous";
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("An approved image could not be loaded. Refresh the preview and try again."));
+    image.src = src;
+  });
+}
+function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number) {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(/\s+/)) {
+    const next = line ? line + " " + word : word;
+    if (ctx.measureText(next).width > maxWidth && line) { lines.push(line); line = word; }
+    else line = next;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+function drawSceneImage(ctx: CanvasRenderingContext2D, image: HTMLImageElement, edit: SceneEdit, width: number, height: number) {
+  const scaleBase = edit.image_fit === "contain" ? Math.min(width / image.width, height / image.height) : Math.max(width / image.width, height / image.height);
+  const scale = scaleBase * edit.zoom;
+  const drawWidth = image.width * scale, drawHeight = image.height * scale;
+  const extraX = width - drawWidth, extraY = height - drawHeight;
+  const x = extraX * (edit.position_x / 100), y = extraY * (edit.position_y / 100);
+  ctx.fillStyle = "#171411";
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(image, x, y, drawWidth, drawHeight);
+}
+
+export default function ProductionTimelineEditor({ review }: { review: Review }) {
+  const initial = useMemo(() => defaultState(review), [review]);
+  const [settings, setSettings] = useState<EditorState>(initial);
+  const [assets, setAssets] = useState<Asset[]>([]);
+  const [selected, setSelected] = useState(0);
+  const [panel, setPanel] = useState<"scene" | "type" | "sound">("scene");
+  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [progress, setProgress] = useState(0);
+  const [rightsConfirmed, setRightsConfirmed] = useState(Boolean(initial.soundtrack?.rights_confirmed));
+  const [musicUploading, setMusicUploading] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(review.video_url || null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const orderedSlides = useMemo(() => settings.slides.map((edit) => review.slides.find((slide) => slide.slide_number === edit.slide_number)).filter((slide): slide is Slide => Boolean(slide)), [settings.slides, review.slides]);
+  const selectedSlide = orderedSlides[selected] ?? review.slides[0]!;
+  const selectedEdit = settings.slides[selected] ?? settings.slides[0]!;
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/studio/publishing/assets", { cache: "no-store" }).then((response) => response.json())
+      .then((data) => { if (active) setAssets(Array.isArray(data.assets) ? data.assets : []); })
+      .catch(() => { if (active) setAssets([]); });
+    return () => { active = false; };
+  }, []);
+
+  const updateGlobal = (patch: Partial<EditorState>) => setSettings((current) => ({ ...current, ...patch }));
+  const updateScene = (index: number, patch: Partial<SceneEdit>) => setSettings((current) => ({
+    ...current, slides: current.slides.map((scene, i) => i === index ? { ...scene, ...patch } : scene),
+  }));
+  const imageFor = (index: number) => {
+    const edit = settings.slides[index];
+    const sourceSlide = review.slides.find((slide) => slide.slide_number === edit?.slide_number);
+    if (edit?.asset_id) {
+      const selectedAsset = assets.find((asset) => asset.id === edit.asset_id);
+      if (selectedAsset?.signed_url) return selectedAsset.signed_url;
+    }
+    return sourceSlide?.artwork_url || null;
+  };
+  const moveScene = (index: number, delta: number) => {
+    const target = index + delta;
+    if (target < 0 || target >= settings.slides.length) return;
+    setSettings((current) => {
+      const next = [...current.slides];
+      const [item] = next.splice(index, 1);
+      next.splice(target, 0, item);
+      return { ...current, slides: next };
+    });
+    setSelected(target);
+  };
+
+  async function saveDraft() {
+    setSaving(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/studio/production/review", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ job_id: review.job_id, editor_state: settings }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Editor settings could not be saved.");
+      setMessage("Your edit is saved privately. The original storyboard and source media remain unchanged.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Editor settings could not be saved."); }
+    finally { setSaving(false); }
+  }
+
+  async function uploadSoundtrack(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!rightsConfirmed) { setError("Please confirm that you own or have permission to use this soundtrack."); event.target.value = ""; return; }
+    setMusicUploading(true); setError(""); setMessage("");
+    try {
+      const form = new FormData();
+      form.append("audio", file); form.append("job_id", review.job_id); form.append("rights_confirmed", "true");
+      const response = await fetch("/api/studio/production/soundtrack", { method: "POST", body: form });
+      const result = await response.json();
+      if (!response.ok || !result.soundtrack) throw new Error(result.error || "Soundtrack upload failed.");
+      updateGlobal({ soundtrack: result.soundtrack });
+      setMessage("Soundtrack uploaded to your private production vault.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Soundtrack upload failed."); }
+    finally { setMusicUploading(false); event.target.value = ""; }
+  }
+
+  async function render() {
+    if (busy) return;
+    setBusy(true); setError(""); setMessage(""); setProgress(0);
+    let audioContext: AudioContext | null = null;
+    let stream: MediaStream | null = null;
+    let recorder: MediaRecorder | null = null;
+    let interval: number | null = null;
+
+    try {
+      if (!orderedSlides.length || orderedSlides.some((slide, index) => !imageFor(index))) throw new Error("Every scene needs an approved image before rendering.");
+      const hasMiniDialogue = orderedSlides.some((slide) => /^Mini\s+Kar\s*:/i.test(slide.dialogue));
+      if (review.voice_status !== "rendered_private" || !review.audio_url || !review.words?.length) throw new Error("Kar's private voice track and timing data are not ready.");
+      if (hasMiniDialogue && (!review.mini_kar_audio_url || review.mini_kar_voice?.status !== "rendered_private" || !review.mini_kar_words?.length)) {
+        throw new Error("This production includes Mini Kar dialogue. Her Jessica voice track and word timings must be rendered privately before the two-character film can be assembled.");
+      }
+      const images = await Promise.all(orderedSlides.map((_, index) => loadImage(imageFor(index)!)));
+      const [karResponse, miniResponse, musicResponse] = await Promise.all([
+        fetch(review.audio_url),
+        hasMiniDialogue && review.mini_kar_audio_url ? fetch(review.mini_kar_audio_url) : Promise.resolve(null),
+        settings.soundtrack?.signed_url ? fetch(settings.soundtrack.signed_url) : Promise.resolve(null),
+      ]);
+      if (!karResponse.ok || (miniResponse && !miniResponse.ok) || (musicResponse && !musicResponse.ok)) throw new Error("A private audio track could not be downloaded for the render.");
+      const karBufferBytes = await karResponse.arrayBuffer();
+      const miniBufferBytes = miniResponse ? await miniResponse.arrayBuffer() : null;
+      const musicBufferBytes = musicResponse ? await musicResponse.arrayBuffer() : null;
+      audioContext = new AudioContext();
+      const karBuffer = await audioContext.decodeAudioData(karBufferBytes);
+      const miniBuffer = miniBufferBytes ? await audioContext.decodeAudioData(miniBufferBytes) : null;
+      const musicBuffer = musicBufferBytes ? await audioContext.decodeAudioData(musicBufferBytes) : null;
+
+      let karCursor = 0, miniCursor = 0, timeline = 0;
+      const clipsBySlide = new Map<number, { clip: Clip | null; speaker: "kar" | "mini" | "none" }>();
+      for (const slide of review.slides) {
+        const isMini = /^Mini\s+Kar\s*:/i.test(slide.dialogue);
+        const isKar = /^Kar\s*:/i.test(slide.dialogue);
+        if (slide.dialogue.trim() && !isMini && !isKar) {
+          throw new Error("Scene " + slide.slide_number + " must be labelled Kar: or Mini Kar: before rendering. The editor only uses our two character voices; it will not substitute a narrator or another voice.");
+        }
+        const speaker: "kar" | "mini" | "none" = isMini ? "mini" : isKar ? "kar" : "none";
+        const words = speaker === "mini" ? review.mini_kar_words : review.words;
+        const clip = speaker === "none" ? null : findClip(slide.dialogue, words || [], speaker === "mini" ? miniCursor : karCursor);
+        if (clip && speaker === "mini") miniCursor += clip.words.length;
+        if (clip && speaker === "kar") karCursor += clip.words.length;
+        if (speaker !== "none" && !clip) throw new Error("Could not match the private narration to Scene " + slide.slide_number + ". The spoken source text and approved script need to be checked before rendering.");
+        clipsBySlide.set(slide.slide_number, { clip, speaker });
+      }
+      const scenes: TimelineScene[] = settings.slides.map((edit, index) => {
+        const slide = review.slides.find((item) => item.slide_number === edit.slide_number);
+        if (!slide) throw new Error("A scene in the edit no longer exists in the approved storyboard.");
+        const aligned = clipsBySlide.get(slide.slide_number)!;
+        const { clip, speaker } = aligned;
+        const spokenDuration = clip ? clip.end - clip.start : 0;
+        const duration = Math.max(Number(edit.duration_seconds || 5), spokenDuration + 0.25);
+        const scene: TimelineScene = { slide, edit, image: images[index], clip, speaker, start: timeline, duration };
+        timeline += duration + (index === settings.slides.length - 1 ? 0 : 0.18);
+        return scene;
+      });
+      const totalDuration = timeline;
+      if (!Number.isFinite(totalDuration) || totalDuration < 1 || totalDuration > 360) throw new Error("The assembled video must be between 1 second and 6 minutes.");
+      const canvas = canvasRef.current;
+      if (!canvas) throw new Error("The video canvas is not available.");
+      const width = 1080, height = 1920, fps = 30;
+      canvas.width = width; canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Canvas rendering is unavailable in this browser.");
+      const canvasStream = canvas.captureStream(fps);
+      const destination = audioContext.createMediaStreamDestination();
+      const karGain = audioContext.createGain();
+      const miniGain = audioContext.createGain();
+      const master = audioContext.createGain();
+      const compressor = audioContext.createDynamicsCompressor();
+      karGain.gain.value = settings.karVolume;
+      miniGain.gain.value = settings.miniVolume;
+      master.gain.value = 0.92;
+      compressor.threshold.value = -18;
+      compressor.knee.value = 10;
+      compressor.ratio.value = 4;
+      compressor.attack.value = 0.004;
+      compressor.release.value = 0.24;
+      karGain.connect(master); miniGain.connect(master); master.connect(compressor); compressor.connect(destination);
+
+      const startAt = audioContext.currentTime + 0.45;
+      for (const scene of scenes) {
+        if (!scene.clip || scene.speaker === "none") continue;
+        const source = audioContext.createBufferSource();
+        source.buffer = scene.speaker === "mini" ? miniBuffer! : karBuffer;
+        source.connect(scene.speaker === "mini" ? miniGain : karGain);
+        const clipDuration = Math.min(source.buffer.duration - scene.clip.start, scene.clip.end - scene.clip.start + 0.04);
+        source.start(startAt + scene.start, scene.clip.start, Math.max(0.05, clipDuration));
+      }
+      if (musicBuffer) {
+        const musicSource = audioContext.createBufferSource();
+        const musicGain = audioContext.createGain();
+        musicSource.buffer = musicBuffer;
+        musicSource.loop = true;
+        musicGain.gain.setValueAtTime(0, startAt);
+        musicGain.gain.linearRampToValueAtTime(settings.musicVolume, startAt + Math.max(0.05, settings.musicFadeIn));
+        const fadeIn = Math.min(settings.musicFadeIn, totalDuration / 2);
+        const fadeOut = Math.min(settings.musicFadeOut, totalDuration / 2);
+        const fadeAt = Math.max(startAt + fadeIn, startAt + totalDuration - fadeOut);
+        musicGain.gain.setValueAtTime(settings.musicVolume, fadeAt);
+        musicGain.gain.linearRampToValueAtTime(0, startAt + totalDuration);
+        musicSource.connect(musicGain); musicGain.connect(compressor);
+        musicSource.start(startAt); musicSource.stop(startAt + totalDuration + 0.05);
+      }
+
+      const mediaStream = new MediaStream([...canvasStream.getVideoTracks(), ...destination.stream.getAudioTracks()]);
+      stream = mediaStream;
+      const mimeType = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((type) => MediaRecorder.isTypeSupported(type));
+      if (!mimeType) throw new Error("This browser cannot record the WebM format accepted by the private production vault. Please use the latest Chrome or Edge.");
+      const chunks: BlobPart[] = [];
+      recorder = new MediaRecorder(mediaStream, { mimeType, videoBitsPerSecond: 2800000, audioBitsPerSecond: 160000 });
+      recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+      const finished = new Promise<Blob>((resolve, reject) => {
+        recorder!.onerror = () => reject(new Error("Browser video rendering failed."));
+        recorder!.onstop = () => resolve(new Blob(chunks, { type: recorder!.mimeType || mimeType }));
+      });
+      await audioContext.resume();
+      const started = performance.now();
+      function drawFrame() {
+        const elapsed = Math.max(0, (performance.now() - started) / 1000);
+        let activeIndex = scenes.findIndex((scene) => elapsed >= scene.start && elapsed < scene.start + scene.duration);
+        if (activeIndex < 0) {
+          const nextIndex = scenes.findIndex((scene) => elapsed < scene.start);
+          activeIndex = nextIndex > 0 ? nextIndex - 1 : scenes.length - 1;
+        }
+        const scene = scenes[activeIndex];
+        const local = Math.min(scene.duration, Math.max(0, elapsed - scene.start));
+        drawSceneImage(ctx!, scene.image, scene.edit, width, height);
+
+        if (settings.overlayOpacity > 0) {
+          const gradient = ctx!.createLinearGradient(0, 0, 0, height);
+          gradient.addColorStop(0, "rgba(0,0,0," + (settings.overlayOpacity * 0.45) + ")");
+          gradient.addColorStop(0.5, "rgba(0,0,0," + (settings.overlayOpacity * 0.15) + ")");
+          gradient.addColorStop(1, "rgba(0,0,0," + settings.overlayOpacity + ")");
+          ctx!.fillStyle = gradient; ctx!.fillRect(0, 0, width, height);
+        }
+        ctx!.shadowColor = "rgba(0,0,0,.65)"; ctx!.shadowBlur = 18; ctx!.shadowOffsetY = 3;
+        if (settings.title.trim()) {
+          ctx!.textAlign = "center"; ctx!.fillStyle = settings.fontColor;
+          ctx!.font = settings.fontWeight + " " + Math.max(24, Math.round(settings.fontSize * 0.56)) + "px " + settings.fontFamily;
+          ctx!.fillStyle = settings.fontColor;
+          ctx!.fillText(settings.title.toUpperCase().slice(0, 54), width / 2, 122);
+        }
+        let screenText = scene.edit.screen_text || "";
+        if (settings.textAnimation === "typewriter") {
+          const revealDuration = Math.min(scene.duration * 0.72, Math.max(0.8, screenText.length * 0.038));
+          screenText = screenText.slice(0, Math.floor(screenText.length * Math.min(1, local / revealDuration)));
+        }
+        const lines = wrapText(ctx!, screenText, 850).slice(0, 7);
+        const lineHeight = settings.fontSize * 1.18;
+        const blockHeight = lines.length * lineHeight;
+        const top = settings.textPosition === "top" ? 270 : settings.textPosition === "center" ? (height - blockHeight) / 2 : height - blockHeight - 300;
+        ctx!.textAlign = settings.textAlign;
+        ctx!.fillStyle = settings.fontColor;
+        ctx!.font = settings.fontWeight + " " + settings.fontSize + "px " + settings.fontFamily;
+        if (settings.textAnimation === "fade") ctx!.globalAlpha = Math.min(1, local / 0.65);
+        for (let i = 0; i < lines.length; i++) {
+          const x = settings.textAlign === "left" ? 110 : settings.textAlign === "right" ? width - 110 : width / 2;
+          ctx!.fillText(lines[i], x, top + (i + 1) * lineHeight);
+        }
+        ctx!.globalAlpha = 1;
+
+        if (scene.edit.show_speaker && scene.speaker !== "none") {
+          ctx!.textAlign = "left"; ctx!.font = "bold 26px Arial";
+          ctx!.fillStyle = "#EAE4DB";
+          ctx!.fillText(scene.speaker === "mini" ? "MINI KAR" : "KAR", 90, height - 230);
+        }
+        if (settings.showDialogueCaptions && scene.clip) {
+          const visibleWords = scene.clip.words.filter((word) => elapsed >= scene.start + (word.start - scene.clip!.start)).slice(-7);
+          const originalCaption = scene.slide.dialogue.replace(/^(Mini\s+Kar|Kar)\s*:\s*/i, "");
+          const editedCaption = scene.edit.caption_text.trim();
+          const caption = editedCaption && editedCaption !== originalCaption
+            ? editedCaption.slice(0, Math.floor(editedCaption.length * Math.min(1, local / Math.max(0.8, scene.duration * 0.75))))
+            : visibleWords.map((word) => word.text).join(" ");
+          ctx!.font = "bold 36px " + settings.fontFamily;
+          ctx!.textAlign = "center"; ctx!.fillStyle = settings.fontColor;
+          const captionLines = wrapText(ctx!, caption, 860).slice(-2);
+          captionLines.forEach((line, i) => ctx!.fillText(line, width / 2, height - 120 + i * 42));
+        }
+        if (settings.showBrand) {
+          ctx!.textAlign = "center"; ctx!.font = "bold 20px Arial"; ctx!.fillStyle = "#EAE4DB";
+          ctx!.fillText("THOUGHTS OF CEE", width / 2, 92);
+        }
+        ctx!.shadowBlur = 0; ctx!.shadowOffsetY = 0;
+      }
+
+      recorder.start(1000);
+      let lastProgress = -1;
+      interval = window.setInterval(() => {
+        drawFrame();
+        const elapsed = Math.max(0, (performance.now() - started) / 1000);
+        const percent = Math.min(99, Math.floor(elapsed / totalDuration * 100));
+        if (percent !== lastProgress) { lastProgress = percent; setProgress(percent); }
+        if (elapsed >= totalDuration) {
+          if (interval !== null) window.clearInterval(interval);
+          interval = null;
+          recorder?.stop();
+        }
+      }, 1000 / fps);
+      drawFrame();
+      await new Promise<void>((resolve, reject) => {
+        const timeout = window.setTimeout(() => reject(new Error("Rendering took too long. Keep the editor tab open and try again.")), (totalDuration + 30) * 1000);
+        finished.then(() => { window.clearTimeout(timeout); resolve(); }).catch((cause) => { window.clearTimeout(timeout); reject(cause); });
+      });
+      const blob = await finished;
+      if (!blob.type.toLowerCase().startsWith("video/webm")) throw new Error("The browser did not return a WebM file accepted by the private production vault.");
+      if (blob.size > 45 * 1024 * 1024) throw new Error("This render is larger than the current private vault upload limit. Reduce scene duration or use a lower-complexity soundtrack.");
+      setProgress(100);
+      setMessage("Saving a new private version. Your previous video will be retained.");
+      const form = new FormData();
+      form.append("video", blob, "thoughts-of-cee-private-edit.webm");
+      form.append("title", settings.title || review.title);
+      form.append("job_id", review.job_id);
+      form.append("editor_settings", JSON.stringify(settings));
+      const draftResponse = await fetch("/api/studio/production/review", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ job_id: review.job_id, editor_state: settings }),
+      });
+      const draftResult = await draftResponse.json();
+      if (!draftResponse.ok) throw new Error(draftResult.error || "Editor settings could not be saved before rendering.");
+      const saveResponse = await fetch("/api/studio/production/video-save", { method: "POST", body: form });
+      const saved = await saveResponse.json();
+      if (!saveResponse.ok || !saved.video_url) throw new Error(saved.error || "The new private video could not be saved.");
+      setPreviewUrl(saved.video_url);
+      setMessage("Private version " + String(saved.video_version || "") + " saved. It is waiting for your Founder review and has not been published.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Video render failed.");
+    } finally {
+      if (interval !== null) window.clearInterval(interval);
+      stream?.getTracks().forEach((track) => track.stop());
+      recorder?.state === "recording" && recorder.stop();
+      if (audioContext) await audioContext.close().catch(() => {});
+
+      setBusy(false);
+    }
+  }
+
+  if (!review.slides.length) return <p className="rounded-xl border p-5 text-sm">No scenes are available in this production.</p>;
+  const selectedAssetId = selectedEdit?.asset_id || "";
+  const speaker = /^Mini\s+Kar\s*:/i.test(selectedSlide?.dialogue || "") ? "Mini Kar" : /^Kar\s*:/i.test(selectedSlide?.dialogue || "") ? "Kar" : selectedSlide?.dialogue.trim() ? "Needs voice label" : "No dialogue";
+  const imageUrl = imageFor(selected);
+
+  return <main className="space-y-5">
+    <header className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-[#D8CEC2] bg-white p-4">
+      <div><p className="text-[10px] font-bold uppercase tracking-[.17em] text-[#765D4B]">NON-DESTRUCTIVE EDITOR · PRIVATE PROJECT</p><h2 className="mt-1 text-2xl font-black">Video Editor</h2><p className="mt-1 text-xs text-[#75685D]">Edit scenes, photos, typography, timing and the two character voices. Source assets remain untouched.</p></div>
+      <div className="flex gap-2"><button onClick={() => void saveDraft()} disabled={saving || busy} className="rounded-full border border-[#BFB3A6] px-4 py-2 text-xs font-bold disabled:opacity-40">{saving ? "Saving…" : "Save edit"}</button><button onClick={() => void render()} disabled={busy || saving} className="rounded-full bg-black px-4 py-2 text-xs font-bold text-white disabled:opacity-40">{busy ? "Rendering…" : "Render new version"}</button></div>
+    </header>
+
+    {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">{error}</p>}
+    {message && <p role="status" className="rounded-xl border border-[#D8CEC2] bg-[#F5F0E9] p-3 text-sm text-[#514941]">{message}</p>}
+    {busy && <div className="rounded-xl border border-[#D8CEC2] bg-white p-4"><div className="h-2 overflow-hidden rounded-full bg-[#EAE4DB]"><div className="h-full bg-black transition-all" style={{ width: progress + "%" }} /></div><p className="mt-2 text-xs text-[#75685D]">Rendering and saving privately · {progress}% · keep this tab open</p></div>}
+
+    <section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_390px]">
+      <div className="space-y-3">
+        <div className="flex items-center justify-between"><h3 className="text-sm font-bold uppercase tracking-wider">Canvas preview · 9:16</h3><span className="text-[10px] text-[#75685D]">Scene {selected + 1} of {review.slides.length}</span></div>
+        <div className="relative mx-auto w-full max-w-[330px] overflow-hidden rounded-xl border border-[#CFC4B7] bg-black shadow-xl" style={{ aspectRatio: "9 / 16", containerType: "inline-size" }}>
+          {imageUrl ? <img src={imageUrl} alt={selectedSlide?.artwork_name || "Selected approved artwork"} className="absolute h-full w-full" style={{ position: "relative", objectFit: selectedEdit.image_fit, objectPosition: selectedEdit.position_x + "% " + selectedEdit.position_y + "%", transform: "scale(" + selectedEdit.zoom + ")" }} /> : <div className="flex h-full items-center justify-center text-sm text-white">Choose an approved image</div>}
+          <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-[9%]" style={{ background: "linear-gradient(180deg,rgba(0,0,0," + (settings.overlayOpacity * .4) + "),transparent 40%,rgba(0,0,0," + settings.overlayOpacity + "))" }}>
+            {settings.showBrand && <p className="text-center text-[9px] font-bold tracking-widest text-white">THOUGHTS OF CEE</p>}
+            <div className={"flex flex-1 " + (settings.textPosition === "top" ? "items-start pt-8" : settings.textPosition === "bottom" ? "items-end pb-10" : "items-center")}>
+              <p className="w-full whitespace-pre-wrap leading-tight" style={{ color: settings.fontColor, fontFamily: settings.fontFamily, fontSize: "clamp(14px, " + (settings.fontSize / 10.8) + "cqw, 31px)", fontWeight: settings.fontWeight, textAlign: settings.textAlign }}>{selectedEdit.screen_text}</p>
+            </div>
+            {selectedEdit.show_speaker && <p className="text-center text-[9px] font-bold tracking-widest text-white">{speaker.toUpperCase()}</p>}
+          </div>
+        </div>
+        <p className="mx-auto max-w-[330px] text-center text-[10px] text-[#75685D]">Preview shows the selected scene and current design. Full audio, captions, timing and animation are applied in the private render.</p>
+        {previewUrl && <div className="rounded-xl border border-[#D8CEC2] bg-white p-4"><div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">Latest private video version</h3><span className="rounded-full bg-[#EAE4DB] px-2 py-1 text-[9px] font-bold">NOT PUBLISHED</span></div><video key={previewUrl} controls playsInline src={previewUrl} className="mt-3 max-h-[65vh] w-full rounded-lg bg-black"/><a href={previewUrl} download className="mt-3 inline-block text-xs font-bold underline">Download private render</a></div>}
+      </div>
+
+      <aside className="space-y-4">
+        <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#E4DCD2] p-1">
+          <button onClick={() => setPanel("scene")} className={"rounded-lg px-2 py-2 text-xs font-bold " + (panel === "scene" ? "bg-white" : "text-[#75685D]")}>Scene</button>
+          <button onClick={() => setPanel("type")} className={"rounded-lg px-2 py-2 text-xs font-bold " + (panel === "type" ? "bg-white" : "text-[#75685D]")}>Typography</button>
+          <button onClick={() => setPanel("sound")} className={"rounded-lg px-2 py-2 text-xs font-bold " + (panel === "sound" ? "bg-white" : "text-[#75685D]")}>Sound</button>
+        </div>
+
+        {panel === "scene" && <section className="space-y-3 rounded-xl border border-[#D8CEC2] bg-white p-4">
+          <h3 className="font-bold">Scene {selectedSlide.slide_number}</h3>
+          <label className="block text-xs font-semibold">Replace photo / artwork
+            <select value={selectedAssetId} onChange={(event) => updateScene(selected, { asset_id: event.target.value || null })} className="mt-1 w-full rounded-lg border border-[#D8CEC2] bg-[#F5F0E9] p-2">
+              <option value="">Use original storyboard artwork</option>
+              {assets.map((asset) => <option key={asset.id} value={asset.id}>{asset.character_name ? asset.character_name + " · " : ""}{asset.file_name}</option>)}
+            </select>
+          </label>
+          <label className="block text-xs font-semibold">Image framing
+            <select value={selectedEdit.image_fit} onChange={(event) => updateScene(selected, { image_fit: event.target.value === "contain" ? "contain" : "cover" })} className="mt-1 w-full rounded-lg border border-[#D8CEC2] p-2"><option value="cover">Fill frame · crop</option><option value="contain">Fit entire image</option></select>
+          </label>
+          <label className="block text-xs font-semibold">Zoom · {selectedEdit.zoom.toFixed(2)}×
+            <input type="range" min="1" max="1.6" step="0.01" value={selectedEdit.zoom} onChange={(event) => updateScene(selected, { zoom: Number(event.target.value) })} className="mt-2 w-full"/>
+          </label>
+          <label className="block text-xs font-semibold">Horizontal framing · {selectedEdit.position_x}%
+            <input type="range" min="0" max="100" value={selectedEdit.position_x} onChange={(event) => updateScene(selected, { position_x: Number(event.target.value) })} className="mt-2 w-full"/>
+          </label>
+          <label className="block text-xs font-semibold">Vertical framing · {selectedEdit.position_y}%
+            <input type="range" min="0" max="100" value={selectedEdit.position_y} onChange={(event) => updateScene(selected, { position_y: Number(event.target.value) })} className="mt-2 w-full"/>
+          </label>
+          <label className="block text-xs font-semibold">Scene duration · {selectedEdit.duration_seconds.toFixed(1)} sec
+            <input type="range" min="2" max="20" step="0.5" value={selectedEdit.duration_seconds} onChange={(event) => updateScene(selected, { duration_seconds: Number(event.target.value) })} className="mt-2 w-full"/>
+          </label>
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={selectedEdit.show_speaker} onChange={(event) => updateScene(selected, { show_speaker: event.target.checked })}/> Show character label</label>
+        </section>}
+
+        {panel === "type" && <section className="space-y-3 rounded-xl border border-[#D8CEC2] bg-white p-4">
+          <h3 className="font-bold">Text & typography</h3>
+          <label className="block text-xs font-semibold">Video title
+            <input value={settings.title} onChange={(event) => updateGlobal({ title: event.target.value })} maxLength={54} className="mt-1 w-full rounded-lg border border-[#D8CEC2] p-2"/>
+          </label>
+          <label className="block text-xs font-semibold">Scene text · editable
+            <textarea rows={5} value={selectedEdit.screen_text} onChange={(event) => updateScene(selected, { screen_text: event.target.value })} maxLength={500} className="mt-1 w-full rounded-lg border border-[#D8CEC2] p-2 text-sm"/>
+          </label>
+          <label className="block text-xs font-semibold">Dialogue caption · editable
+            <textarea rows={3} value={selectedEdit.caption_text} onChange={(event) => updateScene(selected, { caption_text: event.target.value })} maxLength={500} className="mt-1 w-full rounded-lg border border-[#D8CEC2] p-2 text-sm"/>
+          </label>
+          <p className="text-[10px] leading-4 text-[#8A7A6B]">You can change both on-screen writing and captions. Editing captions does not rewrite the recorded voice. Changing spoken words requires a new recording in that character's voice.</p>
+          <label className="block text-xs font-semibold">Font
+            <select value={settings.fontFamily} onChange={(event) => updateGlobal({ fontFamily: event.target.value })} className="mt-1 w-full rounded-lg border border-[#D8CEC2] p-2">{FONT_OPTIONS.map((font) => <option key={font}>{font}</option>)}</select>
+          </label>
+          <label className="block text-xs font-semibold">Font size · {settings.fontSize}px
+            <input type="range" min="28" max="104" value={settings.fontSize} onChange={(event) => updateGlobal({ fontSize: Number(event.target.value) })} className="mt-2 w-full"/>
+          </label>
+          <label className="block text-xs font-semibold">Font weight
+            <select value={settings.fontWeight} onChange={(event) => updateGlobal({ fontWeight: event.target.value === "normal" ? "normal" : "bold" })} className="mt-1 w-full rounded-lg border border-[#D8CEC4] p-2"><option value="bold">Bold</option><option value="normal">Regular</option></select>
+          </label>
+          <label className="flex items-center justify-between gap-3 text-xs font-semibold">Text colour <input type="color" value={settings.fontColor} onChange={(event) => updateGlobal({ fontColor: event.target.value })}/></label>
+          <label className="block text-xs font-semibold">Alignment
+            <select value={settings.textAlign} onChange={(event) => updateGlobal({ textAlign: event.target.value as EditorState["textAlign"] })} className="mt-1 w-full rounded-lg border border-[#D8CEC2] p-2"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select>
+          </label>
+          <label className="block text-xs font-semibold">Text position
+            <select value={settings.textPosition} onChange={(event) => updateGlobal({ textPosition: event.target.value as EditorState["textPosition"] })} className="mt-1 w-full rounded-lg border border-[#D8CEC2] p-2"><option value="top">Top</option><option value="center">Middle</option><option value="bottom">Bottom</option></select>
+          </label>
+          <label className="block text-xs font-semibold">Text animation
+            <select value={settings.textAnimation} onChange={(event) => updateGlobal({ textAnimation: event.target.value as EditorState["textAnimation"] })} className="mt-1 w-full rounded-lg border border-[#D8CEC2] p-2"><option value="typewriter">Typewriter</option><option value="fade">Fade</option><option value="none">None</option></select>
+          </label>
+          <label className="block text-xs font-semibold">Overlay darkness · {Math.round(settings.overlayOpacity * 100)}%
+            <input type="range" min="0" max="0.85" step="0.01" value={settings.overlayOpacity} onChange={(event) => updateGlobal({ overlayOpacity: Number(event.target.value) })} className="mt-2 w-full"/>
+          </label>
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={settings.showBrand} onChange={(event) => updateGlobal({ showBrand: event.target.checked })}/> Show Thoughts of Cee mark</label>
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={settings.showDialogueCaptions} onChange={(event) => updateGlobal({ showDialogueCaptions: event.target.checked })}/> Show spoken dialogue captions</label>
+        </section>}
+
+        {panel === "sound" && <section className="space-y-3 rounded-xl border border-[#D8CEC2] bg-white p-4">
+          <h3 className="font-bold">Kar & Mini Kar voice mix</h3>
+          <div className="rounded-lg bg-[#F5F0E9] p-3"><div className="flex justify-between gap-2 text-xs font-bold"><span>Kar · Founder voice</span><span className="text-[#765D4B]">{review.voice_status === "rendered_private" ? "READY" : "MISSING"}</span></div>
+            {review.audio_url ? <audio controls preload="none" src={review.audio_url} className="mt-2 w-full"/> : <p className="mt-2 text-xs text-red-700">Kar's private narration is not available.</p>}
+            <label className="mt-3 block text-xs font-semibold">Kar volume · {Math.round(settings.karVolume * 100)}%
+              <input type="range" min="0" max="1.5" step="0.01" value={settings.karVolume} onChange={(event) => updateGlobal({ karVolume: Number(event.target.value) })} className="mt-2 w-full"/>
+            </label>
+          </div>
+          <div className="rounded-lg bg-[#F5F0E9] p-3"><div className="flex justify-between gap-2 text-xs font-bold"><span>Mini Kar · Jessica</span><span className="text-[#765D4B]">{review.mini_kar_audio_url && review.mini_kar_voice?.status === "rendered_private" ? "READY" : "NOT RENDERED"}</span></div>
+            {review.mini_kar_audio_url ? <audio controls preload="none" src={review.mini_kar_audio_url} className="mt-2 w-full"/> : <p className="mt-2 text-xs text-[#75685D]">This production has no ready Mini Kar voice track. A two-character render is locked when Mini Kar has dialogue.</p>}
+            <label className="mt-3 block text-xs font-semibold">Mini Kar volume · {Math.round(settings.miniVolume * 100)}%
+              <input type="range" min="0" max="1.5" step="0.01" value={settings.miniVolume} onChange={(event) => updateGlobal({ miniVolume: Number(event.target.value) })} className="mt-2 w-full"/>
+            </label>
+          </div>
+          <div className="space-y-2 rounded-lg border border-[#D8CEC2] p-3">
+            <h4 className="text-xs font-bold">Background soundtrack</h4>
+            {settings.soundtrack?.signed_url ? <div><p className="text-xs">{settings.soundtrack.title}</p><audio controls preload="none" src={settings.soundtrack.signed_url} className="mt-2 w-full"/></div> : <p className="text-xs text-[#75685D]">No soundtrack selected. You can add a licensed MP3.</p>}
+            <label className="flex items-start gap-2 text-[11px] leading-4"><input type="checkbox" checked={rightsConfirmed} onChange={(event) => setRightsConfirmed(event.target.checked)} className="mt-0.5"/> I own this music or have permission to use it in this production and on its intended platforms.</label>
+            <label className="block text-xs font-semibold">Upload soundtrack (MP3, up to 15 MB)
+              <input type="file" accept=".mp3,audio/mpeg" disabled={musicUploading || !rightsConfirmed} onChange={(event) => void uploadSoundtrack(event)} className="mt-2 block w-full text-xs"/>
+            </label>
+            {musicUploading && <p className="text-xs text-[#765D4B]">Uploading privately…</p>}
+            {settings.soundtrack && <button type="button" onClick={() => updateGlobal({ soundtrack: null })} className="text-xs font-bold underline">Remove soundtrack from this edit</button>}
+            <label className="block text-xs font-semibold">Music volume · {Math.round(settings.musicVolume * 100)}%
+              <input type="range" min="0" max="1" step="0.01" value={settings.musicVolume} onChange={(event) => updateGlobal({ musicVolume: Number(event.target.value) })} className="mt-2 w-full"/>
+            </label>
+            <label className="block text-xs font-semibold">Fade in · {settings.musicFadeIn.toFixed(1)} sec
+              <input type="range" min="0" max="8" step="0.2" value={settings.musicFadeIn} onChange={(event) => updateGlobal({ musicFadeIn: Number(event.target.value) })} className="mt-2 w-full"/>
+            </label>
+            <label className="block text-xs font-semibold">Fade out · {settings.musicFadeOut.toFixed(1)} sec
+              <input type="range" min="0" max="12" step="0.2" value={settings.musicFadeOut} onChange={(event) => updateGlobal({ musicFadeOut: Number(event.target.value) })} className="mt-2 w-full"/>
+            </label>
+          </div>
+        </section>}
+      </aside>
+    </section>
+
+    <section className="rounded-xl border border-[#D8CEC2] bg-white p-4">
+      <div className="mb-3 flex items-center justify-between gap-3"><div><h3 className="font-bold">Scene timeline</h3><p className="mt-1 text-[10px] text-[#75685D]">Move scenes, pick a scene to edit it, and set its duration.</p></div><span className="text-[10px] text-[#75685D]">{settings.slides.length} scenes</span></div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
+        {orderedSlides.map((slide, index) => <div key={slide.slide_number} className={"overflow-hidden rounded-lg border " + (selected === index ? "border-black ring-1 ring-black" : "border-[#D8CEC2]")}>
+          <button onClick={() => setSelected(index)} className="block w-full text-left"><div className="aspect-[9/12] bg-[#EAE4DB]">{imageFor(index) && <img src={imageFor(index)!} alt={"Scene " + slide.slide_number} className="h-full w-full object-cover"/>}</div><div className="p-2"><p className="text-[10px] font-bold">SCENE {String(slide.slide_number).padStart(2, "0")}</p><p className="mt-1 truncate text-[10px] text-[#75685D]">{settings.slides[index].screen_text || "No on-screen text"}</p><p className="mt-1 text-[10px]">{settings.slides[index].duration_seconds.toFixed(1)} sec</p></div></button>
+          <div className="flex border-t border-[#D8CEC2]"><button disabled={index === 0 || busy} onClick={() => moveScene(index, -1)} className="flex-1 py-2 text-xs disabled:opacity-30">←</button><button disabled={index === review.slides.length - 1 || busy} onClick={() => moveScene(index, 1)} className="flex-1 border-l border-[#D8CEC2] py-2 text-xs disabled:opacity-30">→</button></div>
+        </div>)}
+      </div>
+    </section>
+    {Array.isArray(review.video_versions) && review.video_versions.length > 0 && <section className="rounded-xl border border-[#D8CEC2] bg-white p-4"><h3 className="font-bold">Earlier saved versions</h3><p className="mt-1 text-xs text-[#75685D]">Previous private renders are retained in production storage. New edits create another version; they do not replace the source file.</p><ul className="mt-3 space-y-2">{review.video_versions.map((version, index) => <li key={String(version.version || index)} className="flex justify-between gap-3 text-xs"><span>Version {version.version || (review.video_versions!.length - index)} · {version.title || "Private render"}</span>{version.signed_url ? <button onClick={() => setPreviewUrl(version.signed_url!)} className="font-bold underline">Preview earlier version</button> : <span className="text-[#75685D]">{version.mime_type || "Video"}</span>}</li>)}</ul></section>}
+    <canvas ref={canvasRef} className="hidden" />
+  </main>;
+}

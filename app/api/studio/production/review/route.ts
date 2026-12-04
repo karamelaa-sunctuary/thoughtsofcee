@@ -24,17 +24,95 @@ function alignedWords(alignment: any) {
   return words;
 }
 
-export async function GET() {
+const FONT_FAMILIES = ["Arial", "Georgia", "Impact", "Courier New", "Trebuchet MS", "Times New Roman"] as const;
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+export async function PATCH(request: Request) {
+  const founder = await getFounderContext();
+  if (!founder) return NextResponse.json({ error: "Verified founder identity required." }, { status: 401 });
+  let body: any;
+  try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid editor settings." }, { status: 400 }); }
+  const jobId = typeof body?.job_id === "string" ? body.job_id : "";
+  const input = body?.editor_state;
+  if (!/^[0-9a-f-]{36}$/i.test(jobId) || !input || typeof input !== "object" || !Array.isArray(input.slides) || input.slides.length > 20) {
+    return NextResponse.json({ error: "A valid private production and editor project are required." }, { status: 400 });
+  }
+  const fontFamily = FONT_FAMILIES.includes(input.fontFamily) ? input.fontFamily : "Arial";
+  const color = (value: unknown, fallback: string) => typeof value === "string" && HEX_COLOR.test(value) ? value : fallback;
+  const number = (value: unknown, min: number, max: number, fallback: number) => {
+    const n = Number(value); return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+  };
+  const slides = input.slides.map((slide: any, index: number) => ({
+    slide_number: number(slide?.slide_number, 1, 20, index + 1),
+    asset_id: typeof slide?.asset_id === "string" && /^[0-9a-f-]{36}$/i.test(slide.asset_id) ? slide.asset_id : null,
+    screen_text: typeof slide?.screen_text === "string" ? slide.screen_text.slice(0, 500) : "",
+    caption_text: typeof slide?.caption_text === "string" ? slide.caption_text.slice(0, 500) : "",
+    duration_seconds: number(slide?.duration_seconds, 2, 30, 5),
+    zoom: number(slide?.zoom, 1, 1.6, 1.04),
+    position_x: number(slide?.position_x, 0, 100, 50),
+    position_y: number(slide?.position_y, 0, 100, 50),
+    image_fit: slide?.image_fit === "contain" ? "contain" : "cover",
+    show_speaker: slide?.show_speaker !== false,
+  }));
+  const assetIds = Array.from(new Set(slides.map((slide: any) => slide.asset_id).filter(Boolean)));
+  if (assetIds.length) {
+    const { data: ownedAssets, error: assetError } = await founder.supabase.from("studio_assets")
+      .select("id").eq("user_id", founder.userId).eq("approval_status", "approved").in("id", assetIds);
+    if (assetError || (ownedAssets ?? []).length !== assetIds.length) {
+      return NextResponse.json({ error: "Only your approved Creative Library images can be used in a saved edit." }, { status: 400 });
+    }
+  }
+  const soundtrackPath = typeof input.soundtrack?.storage_path === "string" ? input.soundtrack.storage_path : "";
+  if (soundtrackPath && (!soundtrackPath.startsWith(founder.userId + "/") || !soundtrackPath.toLowerCase().endsWith(".mp3") || input.soundtrack.rights_confirmed !== true)) {
+    return NextResponse.json({ error: "The soundtrack must be an MP3 uploaded to your private production vault with usage rights confirmed." }, { status: 400 });
+  }
+  const soundtrack = soundtrackPath
+    ? { storage_path: soundtrackPath, title: String(input.soundtrack.title || "Founder soundtrack").slice(0, 120), mime_type: "audio/mpeg", rights_confirmed: true }
+    : null;
+  const editorState = {
+    version: 1,
+    title: typeof input.title === "string" ? input.title.slice(0, 120) : "Thoughts of Cee",
+    fontFamily,
+    fontSize: number(input.fontSize, 28, 104, 62),
+    fontWeight: input.fontWeight === "normal" ? "normal" : "bold",
+    fontColor: color(input.fontColor, "#FFFFFF"),
+    textAlign: ["left", "center", "right"].includes(input.textAlign) ? input.textAlign : "center",
+    textPosition: ["top", "center", "bottom"].includes(input.textPosition) ? input.textPosition : "center",
+    textAnimation: ["none", "fade", "typewriter"].includes(input.textAnimation) ? input.textAnimation : "typewriter",
+    overlayOpacity: number(input.overlayOpacity, 0, 0.85, 0.32),
+    showBrand: input.showBrand !== false,
+    showDialogueCaptions: input.showDialogueCaptions !== false,
+    karVolume: number(input.karVolume, 0, 1.5, 0.85),
+    miniVolume: number(input.miniVolume, 0, 1.5, 0.85),
+    musicVolume: number(input.musicVolume, 0, 1, 0.18),
+    musicFadeIn: number(input.musicFadeIn, 0, 8, 1.2),
+    musicFadeOut: number(input.musicFadeOut, 0, 12, 2),
+    soundtrack,
+    slides,
+    updated_at: new Date().toISOString(),
+  };
+  const { data: job, error: jobError } = await founder.supabase.from("studio_production_jobs")
+    .select("id,manifest").eq("id", jobId).eq("user_id", founder.userId).maybeSingle();
+  if (jobError || !job || job.manifest?.publication_status !== "private") {
+    return NextResponse.json({ error: "The private production could not be found." }, { status: 404 });
+  }
+  const manifest = { ...(job.manifest || {}), editor_state: editorState, publication_status: "private" };
+  const { error: saveError } = await founder.supabase.from("studio_production_jobs")
+    .update({ manifest, updated_at: new Date().toISOString() }).eq("id", jobId).eq("user_id", founder.userId);
+  if (saveError) return NextResponse.json({ error: "Editor settings could not be saved." }, { status: 503 });
+  return NextResponse.json({ ok: true, saved: true, editor_state: editorState });
+}
+
+export async function GET(request: Request) {
   const founder = await getFounderContext();
   if (!founder) return NextResponse.json({ error: "Verified founder identity required." }, { status: 401 });
 
-  const { data: job, error } = await founder.supabase
-    .from("studio_production_jobs")
+  const requestedJobId = new URL(request.url).searchParams.get("job_id");
+  let jobQuery = founder.supabase.from("studio_production_jobs")
     .select("id,task_id,project_id,manifest,status,created_at")
-    .eq("user_id", founder.userId)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .eq("user_id", founder.userId);
+  if (requestedJobId && /^[0-9a-f-]{36}$/i.test(requestedJobId)) jobQuery = jobQuery.eq("id", requestedJobId);
+  const { data: job, error } = await jobQuery.order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (error || !job || !job.task_id || job.manifest?.publication_status !== "private") {
     return NextResponse.json({ error: "The latest private production is not available for review." }, { status: 404 });
   }
@@ -53,11 +131,14 @@ export async function GET() {
 
   const slides = Array.isArray(job.manifest?.slides) ? job.manifest.slides : [];
   const slideCards = await Promise.all(slides.map(async (slide: any) => {
-    const assetId = String(slide?.artwork?.asset_id || "");
+    const editedSlide = Array.isArray(job.manifest?.editor_state?.slides)
+      ? job.manifest.editor_state.slides.find((item: any) => Number(item.slide_number) === Number(slide.slide_number || slide.number || 0))
+      : null;
+    const assetId = String(editedSlide?.asset_id || slide?.artwork?.asset_id || "");
     let artworkUrl: string | null = null;
     if (assetId) {
       const { data: asset } = await founder.supabase.from("studio_assets")
-        .select("storage_path").eq("id", assetId).eq("project_id", job.project_id).maybeSingle();
+        .select("storage_path").eq("id", assetId).eq("user_id", founder.userId).eq("approval_status", "approved").maybeSingle();
       if (asset?.storage_path) {
         const { data } = await founder.supabase.storage.from("studio-assets").createSignedUrl(asset.storage_path, 3600);
         artworkUrl = data?.signedUrl || null;
@@ -65,6 +146,7 @@ export async function GET() {
     }
     return {
       slide_number: Number(slide.slide_number || slide.number || 0),
+      artwork_asset_id: assetId || null,
       dialogue: String(slide.dialogue || ""),
       on_image_text: String(slide.on_image_text || ""),
       artwork_url: artworkUrl,
@@ -142,6 +224,18 @@ export async function GET() {
     videoDownloadUrl = videoDownload?.signedUrl || null;
   }
 
+  const editorState = job.manifest?.editor_state && typeof job.manifest.editor_state === "object" ? { ...job.manifest.editor_state } : null;
+  if (editorState?.soundtrack?.storage_path) {
+    const { data: musicSigned } = await storage.createSignedUrl(String(editorState.soundtrack.storage_path), 3600);
+    editorState.soundtrack = { ...editorState.soundtrack, signed_url: musicSigned?.signedUrl || null };
+  }
+  const storedVideoVersions = Array.isArray(job.manifest?.video_versions) ? job.manifest.video_versions.slice(-10).reverse() : [];
+  const videoVersions = await Promise.all(storedVideoVersions.map(async (version: any) => {
+    if (typeof version?.storage_path !== "string") return version;
+    const { data: signedVersion } = await storage.createSignedUrl(version.storage_path, 3600);
+    return { ...version, signed_url: signedVersion?.signedUrl || null };
+  }));
+
   return NextResponse.json({
     ok: true,
     job_id: job.id,
@@ -156,6 +250,8 @@ export async function GET() {
     video_url: videoUrl,
     video_download_url: videoDownloadUrl,
     video_mime_type: videoMimeType,
+    video_versions: videoVersions,
+    editor_state: editorState,
     video_status: String(job.manifest?.video?.status || "not_assembled"),
     founder_review_status: String(job.manifest?.founder_review?.status || "awaiting_review"),
     founder_review_note: String(job.manifest?.founder_review?.note || ""),

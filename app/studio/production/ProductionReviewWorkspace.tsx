@@ -2,34 +2,57 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { StudioVideoMaker } from "../video-maker/page";
+import ProductionTimelineEditor from "./ProductionTimelineEditor";
 import StudioBrand from "../StudioBrand";
 
-type Slide = { slide_number: number; dialogue: string; on_image_text: string; artwork_url: string | null; artwork_name: string };
+type Slide = { slide_number: number; dialogue: string; on_image_text: string; artwork_url: string | null; artwork_name: string; artwork_asset_id?: string | null };
 type Word = { text: string; start: number; end: number };
-type Review = { ok: boolean; error?: string; title: string; slides: Slide[]; aspect_ratio: string; audio_url: string; words: Word[]; mini_kar_audio_url: string | null; mini_kar_words: Word[]; video_url: string | null; video_download_url: string | null; video_mime_type?: string; video_status: string; founder_review_status: string; founder_review_note: string; published: boolean };
+type Review = { ok: boolean; error?: string; job_id: string; task_id: string; title: string; slides: Slide[]; aspect_ratio: string; audio_url: string | null; words: Word[]; mini_kar_audio_url: string | null; mini_kar_words: Word[]; mini_kar_voice?: { name?: string; status?: string } | null; video_url: string | null; video_download_url: string | null; video_mime_type?: string; video_status: string; founder_review_status: string; founder_review_note: string; published: boolean; editor_state?: any; video_versions?: any[] };
+type JobOption = { id: string; title: string; created_at: string; video_status: string; review_status: string; kar_voice_status: string; mini_voice_status: string; has_mini_dialogue: boolean };
 type Tab = "overview" | "storyboard" | "sound" | "video";
 
 const tabs: { id: Tab; label: string; hint: string }[] = [
   { id: "overview", label: "Overview", hint: "Your production at a glance" },
   { id: "storyboard", label: "Storyboard", hint: "Inspect every scene" },
   { id: "sound", label: "Voice & sound", hint: "Listen to the approved tracks" },
-  { id: "video", label: "Video preview", hint: "Assemble and review the film" },
+  { id: "video", label: "Video Editor", hint: "Edit scenes, typography and sound" },
 ];
 
 export default function ProductionReviewWorkspace() {
   const [data, setData] = useState<Review | null>(null);
+  const [jobs, setJobs] = useState<JobOption[]>([]);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("overview");
   const [selectedSlide, setSelectedSlide] = useState<Slide | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/studio/production/review", { cache: "no-store" })
-      .then(async r => { const j = await r.json(); if (!r.ok) throw new Error(j.error || "Could not load private production."); setData(j); })
-      .catch(e => setError(e instanceof Error ? e.message : "Could not load private production."))
-      .finally(() => setLoading(false));
+    let active = true;
+    Promise.all([
+      fetch("/api/studio/production/jobs", { cache: "no-store" }),
+      fetch("/api/studio/production/review", { cache: "no-store" }),
+    ]).then(async ([jobsResponse, reviewResponse]) => {
+      const jobsPayload = await jobsResponse.json();
+      const reviewPayload = await reviewResponse.json();
+      if (!jobsResponse.ok) throw new Error(jobsPayload.error || "Production history could not be loaded.");
+      if (!reviewResponse.ok) throw new Error(reviewPayload.error || "Could not load private production.");
+      if (active) { setJobs(jobsPayload.items ?? []); setData(reviewPayload); }
+    }).catch(cause => { if (active) setError(cause instanceof Error ? cause.message : "Could not load private production."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
+
+  async function switchProduction(jobId: string) {
+    if (!jobId || jobId === data?.job_id) return;
+    setLoading(true); setError(""); setSelectedSlide(null); setTab("overview");
+    try {
+      const response = await fetch("/api/studio/production/review?job_id=" + encodeURIComponent(jobId), { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "That private production could not be loaded.");
+      setData(result);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load the selected production."); }
+    finally { setLoading(false); }
+  }
 
   const slides = data?.slides ?? [];
   const artworkReady = slides.filter(s => Boolean(s.artwork_url)).length;
@@ -72,13 +95,13 @@ export default function ProductionReviewWorkspace() {
     if (tab === "sound") return <section className="space-y-4">
       <div><h2 className="text-2xl font-bold">Voice & sound</h2><p className="mt-1 text-sm text-[#75685D]">Listen to the existing approved recordings. Nothing will be regenerated here.</p></div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border border-[#D8CEC2] bg-white p-5"><div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#EAE4DB] text-lg">K</span><div><h3 className="font-bold">Kar · Founder voice</h3><p className="text-xs text-[#75685D]">Approved voice track</p></div></div><audio className="mt-5 w-full" controls preload="none" src={data.audio_url}/></div>
+        <div className="rounded-xl border border-[#D8CEC2] bg-white p-5"><div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#EAE4DB] text-lg">K</span><div><h3 className="font-bold">Kar · Founder voice</h3><p className="text-xs text-[#75685D]">Approved voice track</p></div></div><audio className="mt-5 w-full" controls preload="none" src={data.audio_url || undefined}/></div>
         <div className="rounded-xl border border-[#D8CEC2] bg-white p-5"><div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#EAE4DB] text-lg">m</span><div><h3 className="font-bold">Mini Kar · Jessica</h3><p className="text-xs text-[#75685D]">Approved character voice</p></div></div>{data.mini_kar_audio_url?<audio className="mt-5 w-full" controls preload="none" src={data.mini_kar_audio_url}/>:<p className="mt-5 rounded-lg bg-[#F5F0E9] p-4 text-sm text-[#75685D]">Mini Kar audio is not available yet.</p>}</div>
       </div>
       <div className="rounded-xl border border-[#D8CEC2] bg-[#F5F0E9] p-4 text-xs leading-5 text-[#75685D]">Voice tracks are read-only in this room. Voice changes or regeneration must be handled as a separate Founder-approved task.</div>
     </section>;
 
-    return <StudioVideoMaker />;
+    return <ProductionTimelineEditor key={data.job_id} review={data} />;
   }
 
   return <main className="min-h-screen bg-[#EAE4DB] text-[#211E1B]">
@@ -86,7 +109,14 @@ export default function ProductionReviewWorkspace() {
     <div className="mx-auto grid max-w-[1500px] gap-5 px-4 py-5 sm:px-7 lg:grid-cols-[230px_minmax(0,1fr)] lg:py-8">
       <aside className="h-fit rounded-xl border border-[#D8CEC2] bg-[#F5F0E9] p-3 lg:sticky lg:top-20"><div className="px-3 pb-3 pt-2"><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#765D4B]">YOUR WORKSPACE</p><p className="mt-1 text-sm font-semibold">{data?.title||"Current production"}</p></div><nav className="grid grid-cols-2 gap-1 lg:grid-cols-1">{tabs.map(item=><button key={item.id} onClick={()=>setTab(item.id)} className={`rounded-lg px-3 py-3 text-left transition ${tab===item.id?"bg-black text-white":"text-[#514941] hover:bg-[#EAE4DB]"}`}><span className="block text-xs font-semibold">{item.label}</span><span className={`mt-1 block text-[10px] ${tab===item.id?"text-white/65":"text-[#8A7A6B]"}`}>{item.hint}</span></button>)}</nav><div className="mt-4 hidden rounded-lg bg-[#EAE4DB] p-3 lg:block"><p className="text-[9px] font-bold uppercase tracking-wider text-[#765D4B]">Production status</p><p className="mt-1 text-sm font-bold">{loading?"Loading…":error?"Needs attention":status}</p><p className="mt-1 text-[10px] text-[#75685D]">{artworkReady}/{slides.length} scene artworks ready</p></div><Link href="/studio/assets" className="mt-3 block rounded-lg border border-[#D8CEC2] px-3 py-3 text-xs font-semibold hover:bg-white">Open Asset Library ↗</Link><Link href="/studio/content-team" className="mt-1 block rounded-lg border border-[#D8CEC2] px-3 py-3 text-xs font-semibold hover:bg-white">Back to Content Team ↗</Link></aside>
       <section className="min-w-0">
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#765D4B]">THOUGHTS OF CEE · CREATIVE PRODUCTION</p><h1 className="mt-1 text-4xl font-black tracking-tight sm:text-5xl">{tabs.find(t=>t.id===tab)?.label}</h1><p className="mt-2 text-sm text-[#75685D]">{tabs.find(t=>t.id===tab)?.hint}</p></div>{data&&<span className="rounded-full border border-[#D8CEC2] bg-white px-3 py-2 text-[10px] font-semibold">PRIVATE · NOT PUBLISHED</span>}</div>
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#765D4B]">THOUGHTS OF CEE · CREATIVE PRODUCTION</p><h1 className="mt-1 text-4xl font-black tracking-tight sm:text-5xl">{tabs.find(t=>t.id===tab)?.label}</h1><p className="mt-2 text-sm text-[#75685D]">{tabs.find(t=>t.id===tab)?.hint}</p></div>{data&&<div className="flex flex-wrap items-center gap-2">
+            {jobs.length > 1 && <label className="text-[10px] font-semibold">Production
+              <select value={data.job_id} onChange={event => void switchProduction(event.target.value)} className="ml-2 max-w-[220px] rounded-full border border-[#D8CEC2] bg-white px-3 py-2 text-xs">
+                {jobs.map(job => <option key={job.id} value={job.id}>{job.title}</option>)}
+              </select>
+            </label>}
+            <span className="rounded-full border border-[#D8CEC2] bg-white px-3 py-2 text-[10px] font-semibold">PRIVATE · NOT PUBLISHED</span>
+          </div>}</div>
         {error&&<div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">{error}<button onClick={()=>location.reload()} className="ml-3 font-bold underline">Try again</button></div>}
         {loading&&!error&&<div className="rounded-xl border border-[#D8CEC2] bg-white p-8 text-sm text-[#75685D]">Loading your production…</div>}
         {!loading&&!error&&data&&renderPanel()}
