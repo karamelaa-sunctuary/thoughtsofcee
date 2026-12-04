@@ -41,8 +41,9 @@ export async function POST(request: Request) {
   const caption = typeof body?.caption === "string" ? body.caption.trim() : "";
   const scheduledAt = typeof body?.scheduledAt === "string" ? new Date(body.scheduledAt) : null;
   const assetIds = Array.isArray(body?.assetIds) ? body.assetIds.filter((id: unknown): id is string => typeof id === "string") : [];
+  const videoJobId = typeof body?.videoJobId === "string" ? body.videoJobId.trim() : "";
 
-  if (!PLATFORMS.has(platform) || !channelId || !organizationId || !caption || caption.length > 5000 || assetIds.length > 10 || assetIds.some((id: string) => !/^[0-9a-f-]{36}$/i.test(id))) {
+  if (!PLATFORMS.has(platform) || !channelId || !organizationId || !caption || caption.length > 5000 || assetIds.length > 10 || assetIds.some((id: string) => !/^[0-9a-f-]{36}$/i.test(id)) || (videoJobId && !/^[0-9a-f-]{36}$/i.test(videoJobId)) || (videoJobId && assetIds.length > 0)) {
     return NextResponse.json({ error: "Choose a supported platform, connected channel, organisation and caption (up to 5,000 characters)." }, { status: 400 });
   }
   if (!/^[A-Za-z0-9_:-]+$/.test(organizationId) || !/^[A-Za-z0-9_:-]+$/.test(channelId)) {
@@ -84,16 +85,32 @@ export async function POST(request: Request) {
     approvedAssets = data;
   }
 
+  let approvedVideo: { id: string; title: string; mime_type: string; size_bytes: number } | null = null;
+  if (videoJobId) {
+    const { data: job, error: jobError } = await founder.supabase.from("studio_production_jobs")
+      .select("id,manifest").eq("id", videoJobId).eq("user_id", founder.userId)
+      .eq("manifest->founder_review->>status", "approved_private")
+      .eq("manifest->video->>status", "rendered_private").maybeSingle();
+    const mimeType = typeof job?.manifest?.video?.mime_type === "string" ? job.manifest.video.mime_type : "";
+    const sizeBytes = Number(job?.manifest?.video?.size_bytes || job?.manifest?.video?.bytes || 0);
+    if (jobError || !job || !["video/webm", "video/mp4"].includes(mimeType) || !job.manifest?.video?.storage_path || sizeBytes > 50 * 1024 * 1024) {
+      return NextResponse.json({ error: "Choose a final Founder-approved video under 50 MB from Production." }, { status: 400 });
+    }
+    approvedVideo = { id: job.id, title: String(job.manifest?.title || job.manifest?.video?.title || "Approved production video"), mime_type: mimeType, size_bytes: sizeBytes };
+  }
+
   const now = new Date().toISOString();
   const { data: post, error: postError } = await founder.supabase.from("social_posts").insert({
     user_id: founder.userId, platform, caption, scheduled_at: scheduledAt.toISOString(),
-    status: "pending_approval", media: approvedAssets.map((asset) => ({ asset_id: asset.id, type: "image", file_name: asset.file_name, mime_type: asset.mime_type, size_bytes: asset.size_bytes })),
+    status: "pending_approval", media: approvedVideo
+      ? [{ asset_id: approvedVideo.id, type: "video", file_name: approvedVideo.title, mime_type: approvedVideo.mime_type, size_bytes: approvedVideo.size_bytes }]
+      : approvedAssets.map((asset) => ({ asset_id: asset.id, type: "image", file_name: asset.file_name, mime_type: asset.mime_type, size_bytes: asset.size_bytes })),
     metadata: {
       provider: "buffer", buffer_channel_id: channelId, buffer_organization_id: organizationId,
       founder_approval_required: true, publishing_state: "awaiting_founder_approval",
-      created_from: "founder_studio", content_type: approvedAssets.length ? "image" : "text",
+      created_from: "founder_studio", content_type: approvedVideo ? "video" : approvedAssets.length ? "image" : "text",
       buffer_channel_name: channelName, buffer_channel_type: channelType,
-      scheduling_type: schedulingType, asset_ids: approvedAssets.map((asset) => asset.id),
+      scheduling_type: schedulingType, asset_ids: approvedAssets.map((asset) => asset.id), video_job_id: approvedVideo?.id ?? null,
     },
     created_at: now, updated_at: now,
   }).select("id").single();
