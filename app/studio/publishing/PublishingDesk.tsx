@@ -57,7 +57,7 @@ export default function PublishingDesk() {
 
   const channels = organizations.find((org) => org.organization.id === organizationId)?.channels ?? [];
   const filtered = channels.filter((channel) => channel.platform.toLowerCase() === platform);
-  const contentPieces = Array.from(new Map(items.filter((item) => item.metadata?.content_piece_id && item.metadata?.content_piece_title).map((item) => [item.metadata!.content_piece_id, { id: String(item.metadata!.content_piece_id), title: String(item.metadata!.content_piece_title) }])).values());
+  const contentPieces = Array.from(new Map(items.filter((item) => item.metadata?.content_piece_id && item.metadata?.content_piece_title).map((item) => [item.metadata!.content_piece_id, { id: String(item.metadata!.content_piece_id), title: String(item.metadata!.content_piece_title) }] as const)).values());
   const now = new Date();
   const monthPosts = items.filter((item) => { const date = new Date(item.scheduled_at); return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth(); });
   const monthlyPieces = new Set(monthPosts.map((item) => item.metadata?.content_piece_id).filter(Boolean)).size;
@@ -114,7 +114,7 @@ export default function PublishingDesk() {
       <p className="max-w-2xl text-sm text-neutral-600">Prepare platform-specific posts using approved Creative Library images or final Founder-approved production videos, review the exact caption, media and schedule, then approve. Nothing is sent to Buffer until you approve it.</p>
     </header>
     <div className="rounded-2xl border border-neutral-200 bg-white p-5 text-sm text-neutral-700">
-      <div className="flex items-center justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">Monthly content target</p><p className="mt-1 text-2xl font-semibold tabular-nums">{monthlyPieces} / 20</p><p className="text-xs text-neutral-500">Unique content pieces scheduled this month. Platform adaptations share one piece ID.</p></div><div className="h-2 w-32 overflow-hidden rounded-full bg-neutral-100"><div className="h-full bg-neutral-900" style={{ width: `${Math.min(100, monthlyPieces / 20 * 100)}%` }} /></div></div>
+      <div className="flex items-center justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">Monthly content target</p><p className="mt-1 text-2xl font-semibold tabular-nums">{monthlyPieces} / 20</p><p className="text-xs text-neutral-500">Unique content pieces planned this month. Platform adaptations share one piece ID.</p></div><div className="h-2 w-32 overflow-hidden rounded-full bg-neutral-100"><div className="h-full bg-neutral-900" style={{ width: `${Math.min(100, monthlyPieces / 20 * 100)}%` }} /></div></div>
     </div>
     <div className="rounded-2xl border border-neutral-200 bg-white p-5 text-sm text-neutral-700">
       <strong>Founder-approved media only.</strong> Images stay in the private Creative Library until you approve a post. At approval, selected approved images are copied into a separate public delivery bucket so Buffer can fetch them reliably. Unapproved assets are never copied.
