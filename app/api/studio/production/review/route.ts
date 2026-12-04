@@ -11,7 +11,7 @@ function alignedWords(alignment: any) {
   const words: { text: string; start: number; end: number }[] = [];
   let text = "", start = 0, end = 0;
   chars.forEach((char, i) => {
-    if (/\\s/.test(char)) {
+    if (/\s/.test(char)) {
       if (text) words.push({ text, start, end });
       text = "";
       return;
