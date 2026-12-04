@@ -6,10 +6,13 @@ import StudioSupabaseSignIn from "../assets/StudioSupabaseSignIn";
 type Channel = { id: string; name: string; platform: string; type?: string | null };
 type Org = { organization: { id: string; name: string }; channels: Channel[] };
 type QueueItem = { id: string; platform: string; caption: string; scheduled_at: string; status: string; metadata?: Record<string, any> };
+type ApprovedAsset = { id: string; file_name: string; mime_type: string; size_bytes: number; asset_type: string; character_name?: string | null; campaign?: string | null; signed_url: string | null };
 
 export default function PublishingDesk() {
   const [organizations, setOrganizations] = useState<Org[]>([]);
   const [items, setItems] = useState<QueueItem[]>([]);
+  const [assets, setAssets] = useState<ApprovedAsset[]>([]);
+  const [selectedAssetIds, setSelectedAssetIds] = useState<string[]>([]);
   const [organizationId, setOrganizationId] = useState("");
   const [channelId, setChannelId] = useState("");
   const [platform, setPlatform] = useState("instagram");
@@ -21,12 +24,14 @@ export default function PublishingDesk() {
   const [needsAuth, setNeedsAuth] = useState(false);
 
   const load = useCallback(async () => {
-    const [channelsResponse, postsResponse] = await Promise.all([
+    const [channelsResponse, postsResponse, assetsResponse] = await Promise.all([
       fetch("/api/studio/publishing/buffer/channels", { cache: "no-store" }),
       fetch("/api/studio/publishing/posts", { cache: "no-store" }),
+      fetch("/api/studio/publishing/assets", { cache: "no-store" }),
     ]);
     const channels = await channelsResponse.json();
     const posts = await postsResponse.json();
+    const approvedAssets = await assetsResponse.json();
     if (channelsResponse.status === 401 || postsResponse.status === 401) setNeedsAuth(true);
     if (channels.ok) {
       setNeedsAuth(false);
@@ -40,6 +45,7 @@ export default function PublishingDesk() {
     } else setMessage(channels.error ?? "Could not read Buffer channels.");
     if (postsResponse.ok) setItems(posts.items ?? []);
     else setMessage(posts.error ?? "Could not load publishing queue.");
+    if (assetsResponse.ok) setAssets(approvedAssets.assets ?? []);
   }, []);
 
   useEffect(() => { void load(); }, [load]);
@@ -53,11 +59,11 @@ export default function PublishingDesk() {
     try {
       const response = await fetch("/api/studio/publishing/posts", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ organizationId, channelId, platform, caption, scheduledAt }),
+        body: JSON.stringify({ organizationId, channelId, platform, caption, scheduledAt, assetIds: selectedAssetIds }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Could not save post.");
-      setCaption(""); setMessage("Saved privately. It is awaiting your final approval and has not been sent to Buffer.");
+      setCaption(""); setSelectedAssetIds([]); setMessage("Saved privately. It is awaiting your final approval and has not been sent to Buffer.");
       await load();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not save post."); }
     finally { setBusy(false); }
@@ -99,7 +105,7 @@ export default function PublishingDesk() {
       <p className="max-w-2xl text-sm text-neutral-600">Prepare text posts for each connected platform, review the exact caption and schedule, then approve. Nothing is sent to Buffer until you approve it.</p>
     </header>
     <div className="rounded-2xl border border-neutral-200 bg-white p-5 text-sm text-neutral-700">
-      <strong>Media is intentionally held back for now.</strong> The Creative Library is private. Buffer requires a stable, publicly reachable media URL for every scheduled image or video. This first safe pass supports text posts only; we will connect approved media after a permanent hosting path is configured.
+      <strong>Founder-approved media only.</strong> Images stay in the private Creative Library until you approve a post. At approval, selected approved images are copied into a separate public delivery bucket so Buffer can fetch them reliably. Unapproved assets are never copied.
     </div>
     {message && <p role="status" className="rounded-xl border border-neutral-200 p-3 text-sm">{message}</p>}
     {needsAuth && <StudioSupabaseSignIn onSignedIn={() => { setNeedsAuth(false); setMessage("Founder account verified. Loading your publishing queue."); void load(); }} />}
@@ -123,6 +129,13 @@ export default function PublishingDesk() {
             {filtered.map((channel) => <option key={channel.id} value={channel.id}>{channel.name}</option>)}
           </select>
         </label>
+        <fieldset className="space-y-2"><legend className="text-sm font-medium">Approved Creative Library images (optional, up to 10)</legend>
+          {assets.length === 0 ? <p className="text-xs text-neutral-500">No approved images available. Approve artwork in the Creative Library first.</p> : <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{assets.map((asset) => <label key={asset.id} className={`cursor-pointer rounded-lg border p-2 text-xs ${selectedAssetIds.includes(asset.id) ? "border-black bg-neutral-100" : "border-neutral-200"}`}>
+            <input type="checkbox" checked={selectedAssetIds.includes(asset.id)} disabled={!selectedAssetIds.includes(asset.id) && selectedAssetIds.length >= 10} onChange={(event) => setSelectedAssetIds((current) => event.target.checked ? [...current, asset.id] : current.filter((id) => id !== asset.id))} />
+            {asset.signed_url && <img src={asset.signed_url} alt={asset.character_name || asset.file_name} className="mt-2 aspect-square w-full rounded object-cover" />}
+            <span className="mt-1 block truncate">{asset.character_name || asset.file_name}</span>
+          </label>)}</div>}
+        </fieldset>
         <label className="block space-y-1 text-sm">Caption
           <textarea required maxLength={5000} rows={7} className="w-full rounded-lg border p-3" value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Write the platform-specific caption…" />
         </label>
