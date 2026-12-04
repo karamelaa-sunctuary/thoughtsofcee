@@ -31,9 +31,11 @@ type Asset = { id: string; file_name: string; mime_type: string; signed_url: str
 type SceneEdit = {
   slide_number: number; asset_id: string | null; screen_text: string; caption_text: string; duration_seconds: number;
   zoom: number; position_x: number; position_y: number; image_fit: "cover" | "contain"; show_speaker: boolean;
+  text_x: number; text_y: number; text_rotation: number; speaker_x: number; speaker_y: number;
 };
 type EditorState = {
-  version: number; title: string; fontFamily: string; fontSize: number; fontWeight: "normal" | "bold";
+  version: number; title: string; title_x: number; title_y: number; brand_x: number; brand_y: number; caption_x: number; caption_y: number;
+  fontFamily: string; fontSize: number; fontWeight: "normal" | "bold";
   fontColor: string; textAlign: "left" | "center" | "right"; textPosition: "top" | "center" | "bottom";
   textAnimation: "none" | "fade" | "typewriter"; overlayOpacity: number; showBrand: boolean;
   showDialogueCaptions: boolean; karVolume: number; miniVolume: number; musicVolume: number;
@@ -43,6 +45,7 @@ type EditorState = {
 };
 type Clip = { start: number; end: number; words: Word[] };
 type TimelineScene = { slide: Slide; edit: SceneEdit; image: HTMLImageElement; clip: Clip | null; speaker: "kar" | "mini" | "none"; start: number; duration: number };
+type CanvasLayer = "title" | "sceneText" | "speaker" | "brand" | "caption";
 
 const FONT_OPTIONS = ["Arial", "Georgia", "Impact", "Courier New", "Trebuchet MS", "Times New Roman"];
 const DEFAULTS = {
@@ -67,6 +70,11 @@ function defaultState(review: Review): EditorState {
       position_y: Number(previous?.position_y ?? 50),
       image_fit: previous?.image_fit === "contain" ? "contain" : "cover",
       show_speaker: previous?.show_speaker !== false,
+      text_x: Number(previous?.text_x ?? 50),
+      text_y: Number(previous?.text_y ?? (saved.textPosition === "top" ? 25 : saved.textPosition === "bottom" ? 75 : 50)),
+      text_rotation: Number(previous?.text_rotation ?? 0),
+      speaker_x: Number(previous?.speaker_x ?? 18),
+      speaker_y: Number(previous?.speaker_y ?? 88),
     };
   });
   const orderedSavedSlides = Array.isArray(saved.slides) && saved.slides.length
@@ -75,6 +83,9 @@ function defaultState(review: Review): EditorState {
   return {
     version: 1,
     title: typeof saved.title === "string" ? saved.title : review.title,
+    title_x: Number(saved.title_x ?? 50), title_y: Number(saved.title_y ?? 8),
+    brand_x: Number(saved.brand_x ?? 50), brand_y: Number(saved.brand_y ?? 5),
+    caption_x: Number(saved.caption_x ?? 50), caption_y: Number(saved.caption_y ?? 91),
     fontFamily: FONT_OPTIONS.includes(saved.fontFamily) ? saved.fontFamily : DEFAULTS.fontFamily,
     fontSize: Number(saved.fontSize || DEFAULTS.fontSize),
     fontWeight: saved.fontWeight === "normal" ? "normal" : "bold",
@@ -172,6 +183,9 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
   const [rightsConfirmed, setRightsConfirmed] = useState(Boolean(initial.soundtrack?.rights_confirmed));
   const [musicUploading, setMusicUploading] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(review.video_url || null);
+  const [selectedLayer, setSelectedLayer] = useState<CanvasLayer>("sceneText");
+  const dragRef = useRef<{ layer: CanvasLayer; pointerId: number } | null>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const orderedSlides = useMemo(() => settings.slides.map((edit) => review.slides.find((slide) => slide.slide_number === edit.slide_number)).filter((slide): slide is Slide => Boolean(slide)), [settings.slides, review.slides]);
   const selectedSlide = orderedSlides[selected] ?? review.slides[0]!;
@@ -189,6 +203,34 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
   const updateScene = (index: number, patch: Partial<SceneEdit>) => setSettings((current) => ({
     ...current, slides: current.slides.map((scene, i) => i === index ? { ...scene, ...patch } : scene),
   }));
+  function beginCanvasDrag(event: React.PointerEvent<HTMLElement>, layer: CanvasLayer) {
+    if (busy) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setSelectedLayer(layer);
+    dragRef.current = { layer, pointerId: event.pointerId };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  function moveCanvasLayer(event: React.PointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current;
+    const bounds = previewRef.current?.getBoundingClientRect();
+    if (!drag || drag.pointerId !== event.pointerId || !bounds || !bounds.width || !bounds.height) return;
+    const x = Math.max(3, Math.min(97, ((event.clientX - bounds.left) / bounds.width) * 100));
+    const y = Math.max(3, Math.min(97, ((event.clientY - bounds.top) / bounds.height) * 100));
+    if (drag.layer === "sceneText") updateScene(selected, { text_x: x, text_y: y });
+    else if (drag.layer === "speaker") updateScene(selected, { speaker_x: x, speaker_y: y });
+    else if (drag.layer === "title") updateGlobal({ title_x: x, title_y: y });
+    else if (drag.layer === "brand") updateGlobal({ brand_x: x, brand_y: y });
+    else updateGlobal({ caption_x: x, caption_y: y });
+  }
+  function endCanvasDrag(event: React.PointerEvent<HTMLDivElement>) {
+    if (dragRef.current?.pointerId === event.pointerId) dragRef.current = null;
+  }
+  const resetCanvasLayout = () => {
+    updateGlobal({ title_x: 50, title_y: 8, brand_x: 50, brand_y: 5, caption_x: 50, caption_y: 91 });
+    updateScene(selected, { text_x: 50, text_y: settings.textPosition === "top" ? 25 : settings.textPosition === "bottom" ? 75 : 50, text_rotation: 0, speaker_x: 18, speaker_y: 88 });
+    setSelectedLayer("sceneText");
+  };
   const imageFor = (index: number) => {
     const edit = settings.slides[index];
     const sourceSlide = review.slides.find((slide) => slide.slide_number === edit?.slide_number);
@@ -382,8 +424,7 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
         if (settings.title.trim()) {
           ctx!.textAlign = "center"; ctx!.fillStyle = settings.fontColor;
           ctx!.font = settings.fontWeight + " " + Math.max(24, Math.round(settings.fontSize * 0.56)) + "px " + settings.fontFamily;
-          ctx!.fillStyle = settings.fontColor;
-          ctx!.fillText(settings.title.toUpperCase().slice(0, 54), width / 2, 122);
+          ctx!.fillText(settings.title.toUpperCase().slice(0, 54), settings.title_x / 100 * width, settings.title_y / 100 * height);
         }
         let screenText = scene.edit.screen_text || "";
         if (settings.textAnimation === "typewriter") {
@@ -393,21 +434,23 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
         const lines = wrapText(ctx!, screenText, 850).slice(0, 7);
         const lineHeight = settings.fontSize * 1.18;
         const blockHeight = lines.length * lineHeight;
-        const top = settings.textPosition === "top" ? 270 : settings.textPosition === "center" ? (height - blockHeight) / 2 : height - blockHeight - 300;
+        const centerX = scene.edit.text_x / 100 * width;
+        const centerY = scene.edit.text_y / 100 * height;
+        ctx!.save();
+        ctx!.translate(centerX, centerY);
+        ctx!.rotate((scene.edit.text_rotation || 0) * Math.PI / 180);
         ctx!.textAlign = settings.textAlign;
         ctx!.fillStyle = settings.fontColor;
         ctx!.font = settings.fontWeight + " " + settings.fontSize + "px " + settings.fontFamily;
         if (settings.textAnimation === "fade") ctx!.globalAlpha = Math.min(1, local / 0.65);
-        for (let i = 0; i < lines.length; i++) {
-          const x = settings.textAlign === "left" ? 110 : settings.textAlign === "right" ? width - 110 : width / 2;
-          ctx!.fillText(lines[i], x, top + (i + 1) * lineHeight);
-        }
-        ctx!.globalAlpha = 1;
+        const textAnchorX = settings.textAlign === "left" ? -425 : settings.textAlign === "right" ? 425 : 0;
+        for (let i = 0; i < lines.length; i++) ctx!.fillText(lines[i], textAnchorX, -blockHeight / 2 + (i + 1) * lineHeight);
+        ctx!.restore();
 
         if (scene.edit.show_speaker && scene.speaker !== "none") {
-          ctx!.textAlign = "left"; ctx!.font = "bold 26px Arial";
+          ctx!.textAlign = "center"; ctx!.font = "bold 26px Arial";
           ctx!.fillStyle = "#EAE4DB";
-          ctx!.fillText(scene.speaker === "mini" ? "MINI KAR" : "KAR", 90, height - 230);
+          ctx!.fillText(scene.speaker === "mini" ? "MINI KAR" : "KAR", scene.edit.speaker_x / 100 * width, scene.edit.speaker_y / 100 * height);
         }
         if (settings.showDialogueCaptions && scene.clip) {
           const visibleWords = scene.clip.words.filter((word) => elapsed >= scene.start + (word.start - scene.clip!.start)).slice(-7);
@@ -419,11 +462,11 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
           ctx!.font = "bold 36px " + settings.fontFamily;
           ctx!.textAlign = "center"; ctx!.fillStyle = settings.fontColor;
           const captionLines = wrapText(ctx!, caption, 860).slice(-2);
-          captionLines.forEach((line, i) => ctx!.fillText(line, width / 2, height - 120 + i * 42));
+          captionLines.forEach((line, i) => ctx!.fillText(line, settings.caption_x / 100 * width, settings.caption_y / 100 * height + i * 42));
         }
         if (settings.showBrand) {
           ctx!.textAlign = "center"; ctx!.font = "bold 20px Arial"; ctx!.fillStyle = "#EAE4DB";
-          ctx!.fillText("THOUGHTS OF CEE", width / 2, 92);
+          ctx!.fillText("THOUGHTS OF CEE", settings.brand_x / 100 * width, settings.brand_y / 100 * height);
         }
         ctx!.shadowBlur = 0; ctx!.shadowOffsetY = 0;
       }
@@ -497,17 +540,20 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
     <section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_390px]">
       <div className="space-y-3">
         <div className="flex items-center justify-between"><h3 className="text-sm font-bold uppercase tracking-wider">Canvas preview · 9:16</h3><span className="text-[10px] text-[#75685D]">Scene {selected + 1} of {review.slides.length}</span></div>
-        <div className="relative mx-auto w-full max-w-[330px] overflow-hidden rounded-xl border border-[#CFC4B7] bg-black shadow-xl" style={{ aspectRatio: "9 / 16", containerType: "inline-size" }}>
-          {imageUrl ? <img src={imageUrl} alt={selectedSlide?.artwork_name || "Selected approved artwork"} className="absolute h-full w-full" style={{ position: "relative", objectFit: selectedEdit.image_fit, objectPosition: selectedEdit.position_x + "% " + selectedEdit.position_y + "%", transform: "scale(" + selectedEdit.zoom + ")" }} /> : <div className="flex h-full items-center justify-center text-sm text-white">Choose an approved image</div>}
-          <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-[9%]" style={{ background: "linear-gradient(180deg,rgba(0,0,0," + (settings.overlayOpacity * .4) + "),transparent 40%,rgba(0,0,0," + settings.overlayOpacity + "))" }}>
-            {settings.showBrand && <p className="text-center text-[9px] font-bold tracking-widest text-white">THOUGHTS OF CEE</p>}
-            <div className={"flex flex-1 " + (settings.textPosition === "top" ? "items-start pt-8" : settings.textPosition === "bottom" ? "items-end pb-10" : "items-center")}>
-              <p className="w-full whitespace-pre-wrap leading-tight" style={{ color: settings.fontColor, fontFamily: settings.fontFamily, fontSize: "clamp(14px, " + (settings.fontSize / 10.8) + "cqw, 31px)", fontWeight: settings.fontWeight, textAlign: settings.textAlign }}>{selectedEdit.screen_text}</p>
-            </div>
-            {selectedEdit.show_speaker && <p className="text-center text-[9px] font-bold tracking-widest text-white">{speaker.toUpperCase()}</p>}
-          </div>
+        <div ref={previewRef} onPointerMove={moveCanvasLayer} onPointerUp={endCanvasDrag} onPointerCancel={endCanvasDrag} className="relative mx-auto w-full max-w-[330px] overflow-hidden rounded-xl border border-[#CFC4B7] bg-black shadow-xl select-none" style={{ aspectRatio: "9 / 16", containerType: "inline-size", touchAction: "none" }}>
+          {imageUrl ? <img src={imageUrl} alt={selectedSlide?.artwork_name || "Selected approved artwork"} draggable={false} className="absolute inset-0 h-full w-full" style={{ objectFit: selectedEdit.image_fit, objectPosition: selectedEdit.position_x + "% " + selectedEdit.position_y + "%", transform: "scale(" + selectedEdit.zoom + ")" }} /> : <div className="flex h-full items-center justify-center text-sm text-white">Choose an approved image</div>}
+          <div className="pointer-events-none absolute inset-0" style={{ background: "linear-gradient(180deg,rgba(0,0,0," + (settings.overlayOpacity * .4) + "),transparent 40%,rgba(0,0,0," + settings.overlayOpacity + "))" }} />
+          {settings.title.trim() && <div onPointerDown={(event) => beginCanvasDrag(event, "title")} className={"absolute z-10 max-w-[90%] cursor-move rounded px-2 py-1 text-center text-[12px] font-bold tracking-wide text-white " + (selectedLayer === "title" ? "ring-2 ring-white ring-offset-2 ring-offset-black/30" : "")} style={{ left: settings.title_x + "%", top: settings.title_y + "%", transform: "translate(-50%,-50%)", touchAction: "none" }}>{settings.title.toUpperCase()}</div>}
+          <div onPointerDown={(event) => beginCanvasDrag(event, "sceneText")} className={"absolute z-10 flex w-[88%] cursor-move items-center justify-center whitespace-pre-wrap rounded px-2 py-1 leading-tight " + (selectedLayer === "sceneText" ? "ring-2 ring-white ring-offset-2 ring-offset-black/30" : "")} style={{ left: selectedEdit.text_x + "%", top: selectedEdit.text_y + "%", transform: "translate(-50%,-50%) rotate(" + selectedEdit.text_rotation + "deg)", color: settings.fontColor, fontFamily: settings.fontFamily, fontSize: "clamp(14px, " + (settings.fontSize / 10.8) + "cqw, 31px)", fontWeight: settings.fontWeight, textAlign: settings.textAlign, touchAction: "none" }}>{selectedEdit.screen_text || "Drag to position text"}</div>
+          {selectedEdit.show_speaker && speaker !== "No dialogue" && <div onPointerDown={(event) => beginCanvasDrag(event, "speaker")} className={"absolute z-10 cursor-move rounded px-2 py-1 text-[9px] font-bold tracking-widest text-white " + (selectedLayer === "speaker" ? "ring-2 ring-white ring-offset-2 ring-offset-black/30" : "")} style={{ left: selectedEdit.speaker_x + "%", top: selectedEdit.speaker_y + "%", transform: "translate(-50%,-50%)", touchAction: "none" }}>{speaker.toUpperCase()}</div>}
+          {settings.showDialogueCaptions && selectedEdit.caption_text.trim() && <div onPointerDown={(event) => beginCanvasDrag(event, "caption")} className={"absolute z-10 w-[88%] cursor-move rounded px-2 py-1 text-center text-[10px] font-bold text-white " + (selectedLayer === "caption" ? "ring-2 ring-white ring-offset-2 ring-offset-black/30" : "")} style={{ left: settings.caption_x + "%", top: settings.caption_y + "%", transform: "translate(-50%,-50%)", touchAction: "none" }}>{selectedEdit.caption_text}</div>}
+          {settings.showBrand && <div onPointerDown={(event) => beginCanvasDrag(event, "brand")} className={"absolute z-10 cursor-move rounded px-2 py-1 text-[9px] font-bold tracking-widest text-white " + (selectedLayer === "brand" ? "ring-2 ring-white ring-offset-2 ring-offset-black/30" : "")} style={{ left: settings.brand_x + "%", top: settings.brand_y + "%", transform: "translate(-50%,-50%)", touchAction: "none" }}>THOUGHTS OF CEE</div>}
         </div>
-        <p className="mx-auto max-w-[330px] text-center text-[10px] text-[#75685D]">Preview shows the selected scene and current design. Full audio, captions, timing and animation are applied in the private render.</p>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#D8CEC2] bg-white p-3">
+          <p className="text-[10px] text-[#75685D]">Grab any outlined layer and drag it. Selected: <strong>{selectedLayer === "sceneText" ? "Scene text" : selectedLayer === "title" ? "Video title" : selectedLayer === "speaker" ? "Character label" : selectedLayer === "brand" ? "Brand mark" : "Dialogue caption"}</strong></p>
+          <button type="button" onClick={resetCanvasLayout} disabled={busy} className="text-[10px] font-bold underline disabled:opacity-40">Reset layout</button>
+        </div>
+        <p className="mx-auto max-w-[330px] text-center text-[10px] text-[#75685D]">Canvas edits are saved with your private project and applied to the rendered video. Drag the text, title, label, captions or brand mark to place them exactly.</p>
         {previewUrl && <div className="rounded-xl border border-[#D8CEC2] bg-white p-4"><div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">Latest private video version</h3><span className="rounded-full bg-[#EAE4DB] px-2 py-1 text-[9px] font-bold">NOT PUBLISHED</span></div><video key={previewUrl} controls playsInline src={previewUrl} className="mt-3 max-h-[65vh] w-full rounded-lg bg-black"/><a href={previewUrl} download className="mt-3 inline-block text-xs font-bold underline">Download private render</a></div>}
       </div>
 
@@ -569,8 +615,11 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
           <label className="block text-xs font-semibold">Alignment
             <select value={settings.textAlign} onChange={(event) => updateGlobal({ textAlign: event.target.value as EditorState["textAlign"] })} className="mt-1 w-full rounded-lg border border-[#D8CEC2] p-2"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select>
           </label>
-          <label className="block text-xs font-semibold">Text position
-            <select value={settings.textPosition} onChange={(event) => updateGlobal({ textPosition: event.target.value as EditorState["textPosition"] })} className="mt-1 w-full rounded-lg border border-[#D8CEC2] p-2"><option value="top">Top</option><option value="center">Middle</option><option value="bottom">Bottom</option></select>
+          <label className="block text-xs font-semibold">Text position preset
+            <select value={settings.textPosition} onChange={(event) => { const value = event.target.value as EditorState["textPosition"]; updateGlobal({ textPosition: value }); updateScene(selected, { text_y: value === "top" ? 25 : value === "bottom" ? 75 : 50 }); }} className="mt-1 w-full rounded-lg border border-[#D8CEC2] p-2"><option value="top">Top</option><option value="center">Middle</option><option value="bottom">Bottom</option></select>
+          </label>
+          <label className="block text-xs font-semibold">Text rotation · {selectedEdit.text_rotation}°
+            <input type="range" min="-30" max="30" step="1" value={selectedEdit.text_rotation} onChange={(event) => updateScene(selected, { text_rotation: Number(event.target.value) })} className="mt-2 w-full"/>
           </label>
           <label className="block text-xs font-semibold">Text animation
             <select value={settings.textAnimation} onChange={(event) => updateGlobal({ textAnimation: event.target.value as EditorState["textAnimation"] })} className="mt-1 w-full rounded-lg border border-[#D8CEC2] p-2"><option value="typewriter">Typewriter</option><option value="fade">Fade</option><option value="none">None</option></select>
