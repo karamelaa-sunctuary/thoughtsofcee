@@ -80,7 +80,10 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
     const created = result.createPost?.post;
     if (!created?.id) {
       const reason = result.createPost?.message || "Buffer did not confirm the schedule.";
+      await founder.supabase.from("approvals").update({ status: "pending", reviewed_at: null })
+        .eq("id", approval.id).eq("user_id", founder.userId).eq("status", "approved");
       await founder.supabase.from("social_posts").update({
+        status: "pending_approval",
         metadata: { ...(post.metadata ?? {}), publishing_state: "schedule_rejected", schedule_error: reason },
         error_message: reason, updated_at: now,
       }).eq("id", id).eq("user_id", founder.userId);
