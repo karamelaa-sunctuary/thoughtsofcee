@@ -40,6 +40,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Choose a publishing time at least five minutes in the future." }, { status: 400 });
   }
 
+  let channelName = "";
+  let channelType: string | null = null;
+  let schedulingType: "automatic" | "notification" = "automatic";
   try {
     const data = await bufferGraphQL<{ channels?: Array<{ id: string; service: string; name: string; type?: string | null; hasActiveMemberDevice?: boolean | null }> }>(
       `query FounderStudioVerifyChannel {
@@ -51,7 +54,9 @@ export async function POST(request: Request) {
     if (((platform === "instagram" && channel.type === "profile") || (platform === "facebook" && channel.type === "group")) && channel.hasActiveMemberDevice === false) {
       return NextResponse.json({ error: "This channel requires reminder publishing, but Buffer reports no active member device. Set up Buffer mobile notifications before preparing posts." }, { status: 409 });
     }
-    const schedulingType = (platform === "instagram" && channel.type === "profile") || (platform === "facebook" && channel.type === "group") ? "notification" : "automatic";
+    channelName = channel.name;
+    channelType = channel.type ?? null;
+    schedulingType = (platform === "instagram" && channel.type === "profile") || (platform === "facebook" && channel.type === "group") ? "notification" : "automatic";
   } catch (error) {
     return NextResponse.json({ error: safeErrorMessage(error) }, { status: 503 });
   }
