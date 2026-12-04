@@ -5,7 +5,7 @@ import StudioSupabaseSignIn from "../assets/StudioSupabaseSignIn";
 
 type Channel = { id: string; name: string; platform: string; type?: string | null };
 type Org = { organization: { id: string; name: string }; channels: Channel[] };
-type QueueItem = { id: string; platform: string; caption: string; scheduled_at: string; status: string; metadata?: Record<string, any> };
+type QueueItem = { id: string; platform: string; caption: string; scheduled_at: string; status: string; metadata?: Record<string, any>; media_preview?: Array<{ id: string; file_name: string; url: string | null }> };
 type ApprovedAsset = { id: string; file_name: string; mime_type: string; size_bytes: number; asset_type: string; character_name?: string | null; campaign?: string | null; signed_url: string | null };
 
 export default function PublishingDesk() {
@@ -102,7 +102,7 @@ export default function PublishingDesk() {
     <header className="space-y-2">
       <p className="text-xs font-semibold uppercase tracking-[.2em] text-neutral-500">Founder Desk · Publishing</p>
       <h1 className="text-3xl font-semibold tracking-tight">Publishing Desk</h1>
-      <p className="max-w-2xl text-sm text-neutral-600">Prepare text posts for each connected platform, review the exact caption and schedule, then approve. Nothing is sent to Buffer until you approve it.</p>
+      <p className="max-w-2xl text-sm text-neutral-600">Prepare platform-specific posts using approved Creative Library images, review the exact caption, media and schedule, then approve. Nothing is sent to Buffer until you approve it.</p>
     </header>
     <div className="rounded-2xl border border-neutral-200 bg-white p-5 text-sm text-neutral-700">
       <strong>Founder-approved media only.</strong> Images stay in the private Creative Library until you approve a post. At approval, selected approved images are copied into a separate public delivery bucket so Buffer can fetch them reliably. Unapproved assets are never copied.
@@ -150,6 +150,7 @@ export default function PublishingDesk() {
         {items.map((item) => <article key={item.id} className="space-y-3 rounded-2xl border border-neutral-200 bg-white p-4">
           <div className="flex items-center justify-between gap-3"><span className="text-xs font-semibold uppercase tracking-wider">{item.platform}</span><span className="rounded-full bg-neutral-100 px-3 py-1 text-xs">{item.status.replaceAll("_", " ")}</span></div>
           <p className="whitespace-pre-wrap text-sm">{item.caption}</p>
+          {!!item.media_preview?.length && <div className="grid grid-cols-3 gap-2">{item.media_preview.map((media) => media.url && <img key={media.id} src={media.url} alt={media.file_name} className="aspect-square w-full rounded-lg object-cover" />)}</div>}
           <p className="text-xs text-neutral-500">{new Date(item.scheduled_at).toLocaleString()}</p>
           {item.status === "pending_approval" && <button disabled={busy} onClick={() => void approve(item.id)} className="rounded-full bg-black px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Approve & schedule</button>}
           {item.status === "scheduled" && <p className="text-xs text-emerald-700">Scheduled in Buffer. {item.metadata?.scheduling_type === "notification" ? "A reminder will be sent; manual publishing is still required." : "Automatic publishing is scheduled."}</p>}
