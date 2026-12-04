@@ -5,6 +5,7 @@ import { bufferGraphQL, safeErrorMessage } from "@/lib/studio/buffer";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function POST(_request: Request, context: { params: Promise<{ id: string }> }) {
   const founder = await getFounderContext();
