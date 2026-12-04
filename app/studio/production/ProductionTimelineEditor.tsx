@@ -29,8 +29,13 @@ type Review = {
   editor_state?: any;
 };
 type Asset = { id: string; file_name: string; mime_type: string; signed_url: string | null; character_name?: string | null };
+type SceneTextLayer = {
+  id: string; text: string; x: number; y: number; width: number; rotation: number;
+  fontFamily: string; fontSize: number; fontColor: string; fontWeight: "normal" | "bold";
+  textAlign: "left" | "center" | "right"; opacity: number;
+};
 type SceneEdit = {
-  slide_number: number; asset_id: string | null; screen_text: string; caption_text: string; duration_seconds: number;
+  slide_number: number; asset_id: string | null; screen_text: string; text_layers: SceneTextLayer[]; caption_text: string; duration_seconds: number;
   zoom: number; position_x: number; position_y: number; image_fit: "cover" | "contain"; show_speaker: boolean; show_caption: boolean;
   text_x: number; text_y: number; text_rotation: number; speaker_x: number; speaker_y: number;
 };
@@ -72,10 +77,34 @@ function defaultState(review: Review): EditorState {
   const saved = review.editor_state || {};
   const baseSlides: SceneEdit[] = review.slides.map((slide) => {
     const previous = Array.isArray(saved.slides) ? saved.slides.find((item: any) => Number(item.slide_number) === slide.slide_number) : null;
+    const legacyText = typeof previous?.screen_text === "string" ? previous.screen_text : slide.on_image_text;
+    const textLayers: SceneTextLayer[] = Array.isArray(previous?.text_layers)
+      ? previous.text_layers.slice(0, 30).map((layer: any, index: number) => ({
+          id: typeof layer?.id === "string" ? layer.id : "scene-" + slide.slide_number + "-text-" + index,
+          text: typeof layer?.text === "string" ? layer.text.slice(0, 500) : "",
+          x: Number.isFinite(Number(layer?.x)) ? Math.max(0, Math.min(100, Number(layer.x))) : 50,
+          y: Number.isFinite(Number(layer?.y)) ? Math.max(0, Math.min(100, Number(layer.y))) : 50,
+          width: Number.isFinite(Number(layer?.width)) ? Math.max(20, Math.min(100, Number(layer.width))) : 82,
+          rotation: Number.isFinite(Number(layer?.rotation)) ? Math.max(-45, Math.min(45, Number(layer.rotation))) : 0,
+          fontFamily: FONT_OPTIONS.includes(layer?.fontFamily) ? layer.fontFamily : DEFAULTS.fontFamily,
+          fontSize: Number.isFinite(Number(layer?.fontSize)) ? Math.max(16, Math.min(220, Number(layer.fontSize))) : DEFAULTS.fontSize,
+          fontColor: /^#[0-9a-f]{6}$/i.test(layer?.fontColor || "") ? layer.fontColor : DEFAULTS.fontColor,
+          fontWeight: layer?.fontWeight === "normal" ? "normal" : "bold",
+          textAlign: ["left", "center", "right"].includes(layer?.textAlign) ? layer.textAlign : "center",
+          opacity: Number.isFinite(Number(layer?.opacity)) ? Math.max(0.1, Math.min(1, Number(layer.opacity))) : 1,
+        }))
+      : (legacyText.trim() ? [{
+          id: "scene-" + slide.slide_number + "-main", text: legacyText.slice(0, 500),
+          x: Number(previous?.text_x ?? 50), y: Number(previous?.text_y ?? 50), width: 82,
+          rotation: Number(previous?.text_rotation ?? 0), fontFamily: DEFAULTS.fontFamily,
+          fontSize: DEFAULTS.fontSize, fontColor: DEFAULTS.fontColor, fontWeight: DEFAULTS.fontWeight,
+          textAlign: DEFAULTS.textAlign, opacity: 1,
+        }] : []);
     return {
       slide_number: slide.slide_number,
       asset_id: previous?.asset_id || slide.artwork_asset_id || null,
-      screen_text: typeof previous?.screen_text === "string" ? previous.screen_text : slide.on_image_text,
+      screen_text: legacyText,
+      text_layers: textLayers,
       caption_text: typeof previous?.caption_text === "string" ? previous.caption_text : slide.dialogue.replace(/^(Mini\s+Kar|Kar)\s*:\s*/i, ""),
       duration_seconds: Number(previous?.duration_seconds || 5),
       zoom: Number(previous?.zoom || 1.04),
@@ -199,7 +228,9 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
   const [previewUrl, setPreviewUrl] = useState<string | null>(review.video_url || null);
   const [selectedLayer, setSelectedLayer] = useState<CanvasLayer>("sceneText");
   const [editingLayer, setEditingLayer] = useState<CanvasLayer | null>(null);
-  const dragRef = useRef<{ layer: CanvasLayer; pointerId: number } | null>(null);
+  const [selectedTextLayerId, setSelectedTextLayerId] = useState<string | null>(null);
+  const [editingTextLayerId, setEditingTextLayerId] = useState<string | null>(null);
+  const dragRef = useRef<{ layer: CanvasLayer; pointerId: number; textId?: string } | null>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const orderedSlides = useMemo(() => settings.slides.map((edit) => review.slides.find((slide) => slide.slide_number === edit.slide_number)).filter((slide): slide is Slide => Boolean(slide)), [settings.slides, review.slides]);
@@ -218,12 +249,44 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
   const updateScene = (index: number, patch: Partial<SceneEdit>) => setSettings((current) => ({
     ...current, slides: current.slides.map((scene, i) => i === index ? { ...scene, ...patch } : scene),
   }));
-  function beginCanvasDrag(event: React.PointerEvent<HTMLElement>, layer: CanvasLayer) {
+  const updateTextLayer = (id: string, patch: Partial<SceneTextLayer>) => setSettings((current) => ({
+    ...current,
+    slides: current.slides.map((scene, i) => {
+      if (i !== selected) return scene;
+      const nextLayers = scene.text_layers.map((layer) => layer.id === id ? { ...layer, ...patch } : layer);
+      return { ...scene, text_layers: nextLayers, screen_text: nextLayers[0]?.text || "" };
+    }),
+  }));
+  function addTextLayer() {
+    if (selectedEdit.text_layers.length >= 30) { setError("A scene can contain up to 30 text boxes."); return; }
+    const layer: SceneTextLayer = {
+      id: crypto.randomUUID(), text: "Write your note here.", x: 50, y: 50,
+      width: 84, rotation: 0, fontFamily: settings.fontFamily, fontSize: settings.fontSize,
+      fontColor: settings.fontColor, fontWeight: settings.fontWeight, textAlign: settings.textAlign, opacity: 1,
+    };
+    updateScene(selected, { text_layers: [...selectedEdit.text_layers, layer], screen_text: selectedEdit.text_layers[0]?.text || layer.text });
+    setSelectedTextLayerId(layer.id); setSelectedLayer("sceneText"); setEditingTextLayerId(layer.id); setEditingLayer(null); setPanel("type");
+  }
+  function duplicateTextLayer() {
+    const source = selectedEdit.text_layers.find((layer) => layer.id === selectedTextLayerId);
+    if (!source || selectedEdit.text_layers.length >= 30) return;
+    const copy: SceneTextLayer = { ...source, id: crypto.randomUUID(), x: Math.min(92, source.x + 5), y: Math.min(92, source.y + 5) };
+    updateScene(selected, { text_layers: [...selectedEdit.text_layers, copy] });
+    setSelectedTextLayerId(copy.id); setEditingTextLayerId(null);
+  }
+  function deleteTextLayer() {
+    if (!selectedTextLayerId) return;
+    const next = selectedEdit.text_layers.filter((layer) => layer.id !== selectedTextLayerId);
+    updateScene(selected, { text_layers: next, screen_text: next[0]?.text || "" });
+    setSelectedTextLayerId(next[0]?.id || null); setEditingTextLayerId(null);
+  }
+  function beginCanvasDrag(event: React.PointerEvent<HTMLElement>, layer: CanvasLayer, textId?: string) {
     if (busy || editingLayer) return;
     event.preventDefault();
     event.stopPropagation();
     setSelectedLayer(layer);
-    dragRef.current = { layer, pointerId: event.pointerId };
+    dragRef.current = { layer, pointerId: event.pointerId, textId };
+    if (textId) setSelectedTextLayerId(textId);
     event.currentTarget.setPointerCapture(event.pointerId);
   }
   function moveCanvasLayer(event: React.PointerEvent<HTMLDivElement>) {
@@ -232,7 +295,7 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
     if (!drag || drag.pointerId !== event.pointerId || !bounds || !bounds.width || !bounds.height) return;
     const x = Math.max(3, Math.min(97, ((event.clientX - bounds.left) / bounds.width) * 100));
     const y = Math.max(3, Math.min(97, ((event.clientY - bounds.top) / bounds.height) * 100));
-    if (drag.layer === "sceneText") updateScene(selected, { text_x: x, text_y: y });
+    if (drag.layer === "sceneText" && drag.textId) updateTextLayer(drag.textId, { x, y });
     else if (drag.layer === "speaker") updateScene(selected, { speaker_x: x, speaker_y: y });
     else if (drag.layer === "title") updateGlobal({ title_x: x, title_y: y });
     else if (drag.layer === "brand") updateGlobal({ brand_x: x, brand_y: y });
@@ -444,26 +507,28 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
           ctx!.font = settings.fontWeight + " " + Math.max(24, Math.round(settings.fontSize * 0.56)) + "px " + settings.fontFamily;
           ctx!.fillText(settings.title.toUpperCase().slice(0, 54), settings.title_x / 100 * width, settings.title_y / 100 * height);
         }
-        let screenText = scene.edit.screen_text || "";
-        if (settings.textAnimation === "typewriter") {
-          const revealDuration = Math.min(scene.duration * 0.72, Math.max(0.8, screenText.length * 0.038));
-          screenText = screenText.slice(0, Math.floor(screenText.length * Math.min(1, local / revealDuration)));
+        for (const textLayer of scene.edit.text_layers || []) {
+          let layerText = textLayer.text || "";
+          if (settings.textAnimation === "typewriter") {
+            const revealDuration = Math.min(scene.duration * 0.72, Math.max(0.8, layerText.length * 0.038));
+            layerText = layerText.slice(0, Math.floor(layerText.length * Math.min(1, local / revealDuration)));
+          }
+          const maxWidth = width * (textLayer.width / 100);
+          const lines = wrapText(ctx!, layerText, maxWidth).slice(0, 12);
+          const lineHeight = textLayer.fontSize * 1.18;
+          const blockHeight = lines.length * lineHeight;
+          ctx!.save();
+          ctx!.translate(textLayer.x / 100 * width, textLayer.y / 100 * height);
+          ctx!.rotate((textLayer.rotation || 0) * Math.PI / 180);
+          ctx!.textAlign = textLayer.textAlign;
+          ctx!.textBaseline = "middle";
+          ctx!.fillStyle = textLayer.fontColor;
+          ctx!.globalAlpha = textLayer.opacity;
+          ctx!.font = textLayer.fontWeight + " " + textLayer.fontSize + "px " + textLayer.fontFamily;
+          if (settings.textAnimation === "fade") ctx!.globalAlpha *= Math.min(1, local / 0.65);
+          lines.forEach((line, index) => ctx!.fillText(line, 0, -blockHeight / 2 + (index + 0.5) * lineHeight, maxWidth));
+          ctx!.restore();
         }
-        const lines = wrapText(ctx!, screenText, 850).slice(0, 7);
-        const lineHeight = settings.fontSize * 1.18;
-        const blockHeight = lines.length * lineHeight;
-        const centerX = scene.edit.text_x / 100 * width;
-        const centerY = scene.edit.text_y / 100 * height;
-        ctx!.save();
-        ctx!.translate(centerX, centerY);
-        ctx!.rotate((scene.edit.text_rotation || 0) * Math.PI / 180);
-        ctx!.textAlign = settings.textAlign;
-        ctx!.fillStyle = settings.fontColor;
-        ctx!.font = settings.fontWeight + " " + settings.fontSize + "px " + settings.fontFamily;
-        if (settings.textAnimation === "fade") ctx!.globalAlpha = Math.min(1, local / 0.65);
-        const textAnchorX = settings.textAlign === "left" ? -425 : settings.textAlign === "right" ? 425 : 0;
-        for (let i = 0; i < lines.length; i++) ctx!.fillText(lines[i], textAnchorX, -blockHeight / 2 + (i + 1) * lineHeight);
-        ctx!.restore();
 
         if (scene.edit.show_speaker && scene.speaker !== "none") {
           ctx!.textAlign = "center"; ctx!.font = "bold 26px Arial";
@@ -562,6 +627,7 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
   const hasMiniVoiceTrack = Boolean(review.mini_kar_audio_url && review.mini_kar_voice?.status === "rendered_private");
   const speaker = /^Mini\s+Kar\s*:/i.test(selectedSlide?.dialogue || "") ? "Mini Kar" : /^Kar\s*:/i.test(selectedSlide?.dialogue || "") || (Boolean(selectedSlide?.dialogue.trim()) && !hasMiniVoiceTrack) ? "Kar" : selectedSlide?.dialogue.trim() ? "Needs voice label" : "No dialogue";
   const imageUrl = imageFor(selected);
+  const selectedTextLayer = selectedEdit?.text_layers?.find((layer) => layer.id === selectedTextLayerId) || null;
 
   return <main className="space-y-5">
     <header className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-[#D8CEC2] bg-white p-4">
@@ -582,9 +648,10 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
           {settings.title.trim() && (editingLayer === "title"
             ? <textarea autoFocus value={settings.title} onPointerDown={(event) => event.stopPropagation()} onChange={(event) => updateGlobal({ title: event.target.value })} onBlur={() => setEditingLayer(null)} onKeyDown={(event) => { if (event.key === "Escape") setEditingLayer(null); }} className="absolute z-20 min-h-[34px] max-w-[90%] min-w-[45%] resize rounded border border-white bg-black/70 px-2 py-1 text-center text-[12px] font-bold tracking-wide text-white outline-none" style={{ left: settings.title_x + "%", top: settings.title_y + "%", transform: "translate(-50%,-50%)" }} />
             : <div onDoubleClick={(event) => { event.stopPropagation(); setSelectedLayer("title"); setEditingLayer("title"); }} onPointerDown={(event) => beginCanvasDrag(event, "title")} className={"absolute z-10 max-w-[90%] cursor-move rounded px-2 py-1 text-center text-[12px] font-bold tracking-wide text-white " + (selectedLayer === "title" ? "ring-2 ring-white ring-offset-2 ring-offset-black/30" : "")} style={{ left: settings.title_x + "%", top: settings.title_y + "%", transform: "translate(-50%,-50%)", touchAction: "none" }}>{settings.title.toUpperCase()}</div>)}
-          {editingLayer === "sceneText"
-            ? <textarea autoFocus value={selectedEdit.screen_text} onPointerDown={(event) => event.stopPropagation()} onChange={(event) => updateScene(selected, { screen_text: event.target.value })} onBlur={() => setEditingLayer(null)} onKeyDown={(event) => { if (event.key === "Escape") setEditingLayer(null); }} className="absolute z-20 min-h-[90px] w-[88%] resize rounded border border-white bg-black/65 px-2 py-1 text-center text-white outline-none" style={{ left: selectedEdit.text_x + "%", top: selectedEdit.text_y + "%", transform: "translate(-50%,-50%) rotate(" + selectedEdit.text_rotation + "deg)", color: settings.fontColor, fontFamily: settings.fontFamily, fontSize: "clamp(14px, " + (settings.fontSize / 10.8) + "cqw, 31px)", fontWeight: settings.fontWeight, textAlign: settings.textAlign, touchAction: "auto" }} />
-            : <div onDoubleClick={(event) => { event.stopPropagation(); setSelectedLayer("sceneText"); setEditingLayer("sceneText"); }} onPointerDown={(event) => beginCanvasDrag(event, "sceneText")} className={"absolute z-10 flex w-[88%] cursor-move items-center justify-center whitespace-pre-wrap rounded px-2 py-1 leading-tight " + (selectedLayer === "sceneText" ? "ring-2 ring-white ring-offset-2 ring-offset-black/30" : "")} style={{ left: selectedEdit.text_x + "%", top: selectedEdit.text_y + "%", transform: "translate(-50%,-50%) rotate(" + selectedEdit.text_rotation + "deg)", color: settings.fontColor, fontFamily: settings.fontFamily, fontSize: "clamp(14px, " + (settings.fontSize / 10.8) + "cqw, 31px)", fontWeight: settings.fontWeight, textAlign: settings.textAlign, touchAction: "none" }}>{selectedEdit.screen_text || "Double-click to write here"}</div>}
+          {selectedEdit.text_layers.map((layer) => editingTextLayerId === layer.id
+            ? <textarea key={layer.id} autoFocus value={layer.text} onPointerDown={(event) => event.stopPropagation()} onChange={(event) => updateTextLayer(layer.id, { text: event.target.value })} onBlur={() => setEditingTextLayerId(null)} onKeyDown={(event) => { if (event.key === "Escape") setEditingTextLayerId(null); }} className="absolute z-20 resize rounded border border-white bg-black/70 px-2 py-1 outline-none" style={{ left: layer.x + "%", top: layer.y + "%", width: layer.width + "%", minHeight: "44px", transform: "translate(-50%,-50%) rotate(" + layer.rotation + "deg)", color: layer.fontColor, fontFamily: layer.fontFamily, fontSize: "clamp(12px, " + (layer.fontSize / 10.8) + "cqw, 38px)", fontWeight: layer.fontWeight, textAlign: layer.textAlign, opacity: layer.opacity, touchAction: "auto" }} />
+            : <div key={layer.id} onDoubleClick={(event) => { event.stopPropagation(); setSelectedLayer("sceneText"); setSelectedTextLayerId(layer.id); setEditingTextLayerId(layer.id); setEditingLayer(null); }} onPointerDown={(event) => beginCanvasDrag(event, "sceneText", layer.id)} className={"absolute z-10 cursor-move whitespace-pre-wrap rounded px-2 py-1 leading-tight " + (selectedTextLayerId === layer.id ? "ring-2 ring-white ring-offset-2 ring-offset-black/30" : "")} style={{ left: layer.x + "%", top: layer.y + "%", width: layer.width + "%", transform: "translate(-50%,-50%) rotate(" + layer.rotation + "deg)", color: layer.fontColor, fontFamily: layer.fontFamily, fontSize: "clamp(12px, " + (layer.fontSize / 10.8) + "cqw, 38px)", fontWeight: layer.fontWeight, textAlign: layer.textAlign, opacity: layer.opacity, touchAction: "none" }}>{layer.text}</div>)}
+          {selectedEdit.text_layers.length === 0 && <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded bg-black/35 px-3 py-2 text-center text-[10px] text-white/90">No text on this scene yet. Add text in Typography.</div>}
           {selectedEdit.show_speaker && speaker !== "No dialogue" && (editingLayer === "speaker"
             ? <textarea autoFocus value={speaker} onPointerDown={(event) => event.stopPropagation()} onChange={() => {}} onBlur={() => setEditingLayer(null)} className="absolute z-20 w-[42%] resize-none rounded border border-white bg-black/70 px-2 py-1 text-center text-[9px] font-bold tracking-widest text-white" style={{ left: selectedEdit.speaker_x + "%", top: selectedEdit.speaker_y + "%", transform: "translate(-50%,-50%)" }} />
             : <div onDoubleClick={(event) => { event.stopPropagation(); setSelectedLayer("speaker"); setEditingLayer("speaker"); }} onPointerDown={(event) => beginCanvasDrag(event, "speaker")} className={"absolute z-10 cursor-move rounded px-2 py-1 text-[9px] font-bold tracking-widest text-white " + (selectedLayer === "speaker" ? "ring-2 ring-white ring-offset-2 ring-offset-black/30" : "")} style={{ left: selectedEdit.speaker_x + "%", top: selectedEdit.speaker_y + "%", transform: "translate(-50%,-50%)", touchAction: "none" }}>{speaker.toUpperCase()}</div>)}
@@ -596,7 +663,7 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
             : <div onDoubleClick={(event) => { event.stopPropagation(); setSelectedLayer("brand"); setEditingLayer("brand"); }} onPointerDown={(event) => beginCanvasDrag(event, "brand")} className={"absolute z-10 cursor-move rounded px-2 py-1 text-[9px] font-bold tracking-widest text-white " + (selectedLayer === "brand" ? "ring-2 ring-white ring-offset-2 ring-offset-black/30" : "")} style={{ left: settings.brand_x + "%", top: settings.brand_y + "%", transform: "translate(-50%,-50%)", touchAction: "none" }}>THOUGHTS OF CEE</div>)}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#D8CEC2] bg-white p-3">
-          <p className="text-[10px] text-[#75685D]">Drag to move · double-click a text layer to type directly · Selected: <strong>{selectedLayer === "sceneText" ? "Scene text" : selectedLayer === "title" ? "Video title" : selectedLayer === "speaker" ? "Character label" : selectedLayer === "brand" ? "Brand mark" : "Dialogue caption"}</strong></p>
+          <p className="text-[10px] text-[#75685D]">Select a text box, drag to move, double-click to edit. Each text box is independent.</p>
           <div className="flex flex-wrap items-center gap-3">
             {selectedLayer === "speaker" && <button type="button" onClick={() => updateScene(selected, { show_speaker: false })} disabled={busy} className="text-[10px] font-bold text-[#8B3327] underline disabled:opacity-40">Remove character badge</button>}
             {selectedLayer === "caption" && <button type="button" onClick={() => updateScene(selected, { show_caption: false })} disabled={busy} className="text-[10px] font-bold text-[#8B3327] underline disabled:opacity-40">Remove dialogue caption</button>}
@@ -646,31 +713,59 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
           <label className="block text-xs font-semibold">Video title
             <input value={settings.title} onChange={(event) => updateGlobal({ title: event.target.value })} maxLength={54} className="mt-1 w-full rounded-lg border border-[#D8CEC2] p-2"/>
           </label>
-          <label className="block text-xs font-semibold">Scene text · editable
-            <textarea rows={5} value={selectedEdit.screen_text} onChange={(event) => updateScene(selected, { screen_text: event.target.value })} maxLength={500} className="mt-1 w-full rounded-lg border border-[#D8CEC2] p-2 text-sm"/>
-          </label>
           <label className="block text-xs font-semibold">Dialogue caption · editable
             <textarea rows={3} value={selectedEdit.caption_text} onChange={(event) => updateScene(selected, { caption_text: event.target.value })} maxLength={500} className="mt-1 w-full rounded-lg border border-[#D8CEC2] p-2 text-sm"/>
           </label>
           <p className="text-[10px] leading-4 text-[#8A7A6B]">You can change both on-screen writing and captions. Editing captions does not rewrite the recorded voice. Changing spoken words requires a new recording in that character's voice.</p>
-          <label className="block text-xs font-semibold">Font
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold">Scene text boxes · {selectedEdit.text_layers.length}/30</span>
+            <button type="button" onClick={addTextLayer} disabled={busy || selectedEdit.text_layers.length >= 30} className="rounded-lg bg-black px-3 py-2 text-xs font-bold text-white disabled:opacity-40">＋ Add text box</button>
+          </div>
+          <div className="space-y-1">
+            {selectedEdit.text_layers.map((layer, index) => <button key={layer.id} type="button" onClick={() => { setSelectedTextLayerId(layer.id); setSelectedLayer("sceneText"); setEditingTextLayerId(null); }} className={"block w-full truncate rounded-lg border px-3 py-2 text-left text-xs " + (selectedTextLayerId === layer.id ? "border-black bg-[#F5F0E9]" : "border-[#E3DAD0]")}>{index + 1}. {layer.text || "Untitled text box"}</button>)}
+          </div>
+          {selectedTextLayer ? <>
+            <label className="block text-xs font-semibold">Text content
+              <textarea rows={4} value={selectedTextLayer.text} onChange={(event) => updateTextLayer(selectedTextLayer.id, { text: event.target.value })} className="mt-1 w-full rounded-lg border border-[#D8CEC2] p-2 text-sm"/>
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={duplicateTextLayer} disabled={busy || selectedEdit.text_layers.length >= 30} className="rounded border border-[#D8CEC2] px-2 py-2 text-xs font-bold disabled:opacity-40">Duplicate</button>
+              <button type="button" onClick={deleteTextLayer} disabled={busy} className="rounded border border-red-200 px-2 py-2 text-xs font-bold text-red-800">Delete text box</button>
+            </div>
+            <label className="block text-xs font-semibold">Font
+              <select value={selectedTextLayer.fontFamily} onChange={(event) => updateTextLayer(selectedTextLayer.id, { fontFamily: event.target.value })} className="mt-1 w-full rounded-lg border border-[#D8CEC2] p-2">{FONT_OPTIONS.map((font) => <option key={font}>{font}</option>)}</select>
+            </label>
+            <label className="block text-xs font-semibold">Font size · {selectedTextLayer.fontSize}px
+              <input type="range" min="16" max="220" value={selectedTextLayer.fontSize} onChange={(event) => updateTextLayer(selectedTextLayer.id, { fontSize: Number(event.target.value) })} className="mt-2 w-full"/>
+            </label>
+            <label className="flex items-center justify-between gap-3 text-xs font-semibold">Text colour <input type="color" value={selectedTextLayer.fontColor} onChange={(event) => updateTextLayer(selectedTextLayer.id, { fontColor: event.target.value })}/></label>
+            <label className="block text-xs font-semibold">Font weight
+              <select value={selectedTextLayer.fontWeight} onChange={(event) => updateTextLayer(selectedTextLayer.id, { fontWeight: event.target.value === "normal" ? "normal" : "bold" })} className="mt-1 w-full rounded-lg border border-[#D8CEC2] p-2"><option value="bold">Bold</option><option value="normal">Regular</option></select>
+            </label>
+            <label className="block text-xs font-semibold">Alignment
+              <select value={selectedTextLayer.textAlign} onChange={(event) => updateTextLayer(selectedTextLayer.id, { textAlign: event.target.value as SceneTextLayer["textAlign"] })} className="mt-1 w-full rounded-lg border border-[#D8CEC2] p-2"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select>
+            </label>
+            <label className="block text-xs font-semibold">Width · {selectedTextLayer.width}%
+              <input type="range" min="20" max="100" value={selectedTextLayer.width} onChange={(event) => updateTextLayer(selectedTextLayer.id, { width: Number(event.target.value) })} className="mt-2 w-full"/>
+            </label>
+            <label className="block text-xs font-semibold">Horizontal position · {Math.round(selectedTextLayer.x)}%
+              <input type="range" min="0" max="100" value={selectedTextLayer.x} onChange={(event) => updateTextLayer(selectedTextLayer.id, { x: Number(event.target.value) })} className="mt-2 w-full"/>
+            </label>
+            <label className="block text-xs font-semibold">Vertical position · {Math.round(selectedTextLayer.y)}%
+              <input type="range" min="0" max="100" value={selectedTextLayer.y} onChange={(event) => updateTextLayer(selectedTextLayer.id, { y: Number(event.target.value) })} className="mt-2 w-full"/>
+            </label>
+            <label className="block text-xs font-semibold">Rotation · {selectedTextLayer.rotation}°
+              <input type="range" min="-45" max="45" value={selectedTextLayer.rotation} onChange={(event) => updateTextLayer(selectedTextLayer.id, { rotation: Number(event.target.value) })} className="mt-2 w-full"/>
+            </label>
+            <label className="block text-xs font-semibold">Opacity · {Math.round(selectedTextLayer.opacity * 100)}%
+              <input type="range" min="10" max="100" value={Math.round(selectedTextLayer.opacity * 100)} onChange={(event) => updateTextLayer(selectedTextLayer.id, { opacity: Number(event.target.value) / 100 })} className="mt-2 w-full"/>
+            </label>
+          </> : <p className="rounded-lg bg-[#F5F0E9] p-3 text-xs text-[#75685D]">Add a text box or select one above to edit its content and styling. Double-click a box on the canvas to type directly.</p>}
+          <label className="block text-xs font-semibold">Caption font
             <select value={settings.fontFamily} onChange={(event) => updateGlobal({ fontFamily: event.target.value })} className="mt-1 w-full rounded-lg border border-[#D8CEC2] p-2">{FONT_OPTIONS.map((font) => <option key={font}>{font}</option>)}</select>
           </label>
-          <label className="block text-xs font-semibold">Font size · {settings.fontSize}px
+          <label className="block text-xs font-semibold">Caption size · {settings.fontSize}px
             <input type="range" min="28" max="104" value={settings.fontSize} onChange={(event) => updateGlobal({ fontSize: Number(event.target.value) })} className="mt-2 w-full"/>
-          </label>
-          <label className="block text-xs font-semibold">Font weight
-            <select value={settings.fontWeight} onChange={(event) => updateGlobal({ fontWeight: event.target.value === "normal" ? "normal" : "bold" })} className="mt-1 w-full rounded-lg border border-[#D8CEC4] p-2"><option value="bold">Bold</option><option value="normal">Regular</option></select>
-          </label>
-          <label className="flex items-center justify-between gap-3 text-xs font-semibold">Text colour <input type="color" value={settings.fontColor} onChange={(event) => updateGlobal({ fontColor: event.target.value })}/></label>
-          <label className="block text-xs font-semibold">Alignment
-            <select value={settings.textAlign} onChange={(event) => updateGlobal({ textAlign: event.target.value as EditorState["textAlign"] })} className="mt-1 w-full rounded-lg border border-[#D8CEC2] p-2"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select>
-          </label>
-          <label className="block text-xs font-semibold">Text position preset
-            <select value={settings.textPosition} onChange={(event) => { const value = event.target.value as EditorState["textPosition"]; updateGlobal({ textPosition: value }); updateScene(selected, { text_y: value === "top" ? 25 : value === "bottom" ? 75 : 50 }); }} className="mt-1 w-full rounded-lg border border-[#D8CEC2] p-2"><option value="top">Top</option><option value="center">Middle</option><option value="bottom">Bottom</option></select>
-          </label>
-          <label className="block text-xs font-semibold">Text rotation · {selectedEdit.text_rotation}°
-            <input type="range" min="-30" max="30" step="1" value={selectedEdit.text_rotation} onChange={(event) => updateScene(selected, { text_rotation: Number(event.target.value) })} className="mt-2 w-full"/>
           </label>
           <label className="block text-xs font-semibold">Text animation
             <select value={settings.textAnimation} onChange={(event) => updateGlobal({ textAnimation: event.target.value as EditorState["textAnimation"] })} className="mt-1 w-full rounded-lg border border-[#D8CEC2] p-2"><option value="typewriter">Typewriter</option><option value="fade">Fade</option><option value="none">None</option></select>
@@ -723,7 +818,7 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
       <div className="mb-3 flex items-center justify-between gap-3"><div><h3 className="font-bold">Scene timeline</h3><p className="mt-1 text-[10px] text-[#75685D]">Move scenes, pick a scene to edit it, and set its duration.</p></div><span className="text-[10px] text-[#75685D]">{settings.slides.length} scenes</span></div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
         {orderedSlides.map((slide, index) => <div key={slide.slide_number} className={"overflow-hidden rounded-lg border " + (selected === index ? "border-black ring-1 ring-black" : "border-[#D8CEC2]")}>
-          <button onClick={() => setSelected(index)} className="block w-full text-left"><div className="aspect-[9/12] bg-[#EAE4DB]">{imageFor(index) && <img src={imageFor(index)!} alt={"Scene " + slide.slide_number} className="h-full w-full object-cover"/>}</div><div className="p-2"><p className="text-[10px] font-bold">SCENE {String(slide.slide_number).padStart(2, "0")}</p><p className="mt-1 truncate text-[10px] text-[#75685D]">{settings.slides[index].screen_text || "No on-screen text"}</p><p className="mt-1 text-[10px]">{settings.slides[index].duration_seconds.toFixed(1)} sec</p></div></button>
+          <button onClick={() => setSelected(index)} className="block w-full text-left"><div className="aspect-[9/12] bg-[#EAE4DB]">{imageFor(index) && <img src={imageFor(index)!} alt={"Scene " + slide.slide_number} className="h-full w-full object-cover"/>}</div><div className="p-2"><p className="text-[10px] font-bold">SCENE {String(slide.slide_number).padStart(2, "0")}</p><p className="mt-1 truncate text-[10px] text-[#75685D]">{settings.slides[index].text_layers?.length ? settings.slides[index].text_layers[0].text : "No on-screen text"}</p><p className="mt-1 text-[10px]">{settings.slides[index].duration_seconds.toFixed(1)} sec</p></div></button>
           <div className="flex border-t border-[#D8CEC2]"><button disabled={index === 0 || busy} onClick={() => moveScene(index, -1)} className="flex-1 py-2 text-xs disabled:opacity-30">←</button><button disabled={index === review.slides.length - 1 || busy} onClick={() => moveScene(index, 1)} className="flex-1 border-l border-[#D8CEC2] py-2 text-xs disabled:opacity-30">→</button></div>
         </div>)}
       </div>
