@@ -6,7 +6,7 @@ import { useState } from "react";
 import {
   BookOpen, BrainCircuit, CheckCircle2, Clapperboard, ClipboardList, FolderKanban, Home,
   Image, LayoutDashboard, MessageCircle, Palette, PenSquare, Settings2,
-  ShieldCheck, Users, Workflow, ChevronDown,
+  ShieldCheck, Users, Workflow, ChevronDown, Send,
 } from "lucide-react";
 
 const primary = [
@@ -38,6 +38,7 @@ const groups = [
     items: [
       { href: "/studio/planning", label: "Planning", icon: LayoutDashboard },
       { href: "/studio/review-board", label: "Review Board", icon: ShieldCheck },
+      { href: "/studio/publishing", label: "Publishing Desk", icon: Send },
     ],
   },
   {
