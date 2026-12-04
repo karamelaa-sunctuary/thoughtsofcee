@@ -43,11 +43,14 @@ export async function POST(request: Request) {
   }
 
   try {
+    const orgId = String(body?.organizationId ?? "");
+    if (!orgId || !/^[A-Za-z0-9_:-]+$/.test(orgId)) {
+      return NextResponse.json({ error: "Choose a valid Buffer organisation." }, { status: 400 });
+    }
     const data = await bufferGraphQL<{ channels?: Array<{ id: string; service: string; name: string }> }>(
-      `query FounderStudioVerifyChannel($input: ChannelsInput!) {
-        channels(input: $input) { id service name }
+      `query FounderStudioVerifyChannel {
+        channels(input: { organizationId: ${JSON.stringify(orgId)} }) { id service name }
       }`,
-      { input: { organizationId: String(body?.organizationId ?? "") } },
     );
     const channel = data.channels?.find((item) => item.id === channelId && item.service.toLowerCase() === platform);
     if (!channel) return NextResponse.json({ error: "That channel is not connected to this Buffer organization." }, { status: 400 });
