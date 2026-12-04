@@ -20,12 +20,15 @@ export async function GET() {
     const assetIds = Array.isArray(post.metadata?.asset_ids) ? post.metadata.asset_ids.filter((value: unknown): value is string => typeof value === "string") : [];
     const videoJobId = typeof post.metadata?.video_job_id === "string" ? post.metadata.video_job_id : "";
     if (!assetIds.length && !videoJobId) return { ...post, media_preview: [], video_preview: null };
-    const { data: assets } = await founder.supabase.from("studio_assets")
-      .select("id,storage_path,file_name,character_name").eq("user_id", founder.userId).in("id", assetIds);
-    const previews = await Promise.all((assets ?? []).map(async (asset) => {
-      const { data: signed } = await founder.supabase.storage.from("studio-assets").createSignedUrl(asset.storage_path, 3600);
-      return { id: asset.id, file_name: asset.character_name || asset.file_name, url: signed?.signedUrl ?? null };
-    }));
+    let previews: Array<{ id: string; file_name: string; url: string | null }> = [];
+    if (assetIds.length) {
+      const { data: assets } = await founder.supabase.from("studio_assets")
+        .select("id,storage_path,file_name,character_name").eq("user_id", founder.userId).in("id", assetIds);
+      previews = await Promise.all((assets ?? []).map(async (asset) => {
+        const { data: signed } = await founder.supabase.storage.from("studio-assets").createSignedUrl(asset.storage_path, 3600);
+        return { id: asset.id, file_name: asset.character_name || asset.file_name, url: signed?.signedUrl ?? null };
+      }));
+    }
     let videoPreview = null;
     if (videoJobId) {
       const { data: job } = await founder.supabase.from("studio_production_jobs").select("manifest")
