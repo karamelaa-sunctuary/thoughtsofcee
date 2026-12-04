@@ -257,9 +257,27 @@ export async function GET(request: Request) {
   }
   const storedVideoVersions = Array.isArray(job.manifest?.video_versions) ? job.manifest.video_versions.slice(-10).reverse() : [];
   const videoVersions = await Promise.all(storedVideoVersions.map(async (version: any) => {
-    if (typeof version?.storage_path !== "string") return version;
-    const { data: signedVersion } = await storage.createSignedUrl(version.storage_path, 3600);
-    return { ...version, signed_url: signedVersion?.signedUrl || null };
+    const signedVersionPromise = typeof version?.storage_path === "string"
+      ? storage.createSignedUrl(version.storage_path, 3600)
+      : Promise.resolve({ data: null });
+    const versionEditorState = version?.editor_state && typeof version.editor_state === "object"
+      ? { ...version.editor_state }
+      : null;
+    const soundtrackPath = typeof versionEditorState?.soundtrack?.storage_path === "string"
+      ? versionEditorState.soundtrack.storage_path
+      : null;
+    const soundtrackPromise = soundtrackPath
+      ? storage.createSignedUrl(soundtrackPath, 3600)
+      : Promise.resolve({ data: null });
+    const [{ data: signedVersion }, { data: signedMusic }] = await Promise.all([signedVersionPromise, soundtrackPromise]);
+    if (versionEditorState?.soundtrack && soundtrackPath) {
+      versionEditorState.soundtrack = { ...versionEditorState.soundtrack, signed_url: signedMusic?.signedUrl || null };
+    }
+    return {
+      ...version,
+      signed_url: signedVersion?.signedUrl || null,
+      editor_state: versionEditorState,
+    };
   }));
 
   return NextResponse.json({

@@ -25,8 +25,10 @@ type Review = {
   video_url?: string | null;
   video_download_url?: string | null;
   video_mime_type?: string;
-  video_versions?: Array<{ version?: number; title?: string; mime_type?: string; rendered_at?: string; storage_path?: string; signed_url?: string | null }>;
+  video_versions?: Array<{ version?: number; title?: string; mime_type?: string; rendered_at?: string; storage_path?: string; signed_url?: string | null; editor_state?: any }>;
   editor_state?: any;
+  founder_review_status?: string;
+  founder_review_note?: string;
 };
 type Asset = { id: string; file_name: string; mime_type: string; signed_url: string | null; character_name?: string | null };
 type SceneTextLayer = {
@@ -226,6 +228,11 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
   const [rightsConfirmed, setRightsConfirmed] = useState(Boolean(initial.soundtrack?.rights_confirmed));
   const [musicUploading, setMusicUploading] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(review.video_url || null);
+  const [reviewStatus, setReviewStatus] = useState(review.founder_review_status || "awaiting_review");
+  const [reviewNote, setReviewNote] = useState(review.founder_review_note || "");
+  const [revisionInstructions, setRevisionInstructions] = useState("");
+  const [decisionBusy, setDecisionBusy] = useState(false);
+  const [previewingVersion, setPreviewingVersion] = useState<number | null>(null);
   const [selectedLayer, setSelectedLayer] = useState<CanvasLayer>("sceneText");
   const [editingLayer, setEditingLayer] = useState<CanvasLayer | null>(null);
   const [selectedTextLayerId, setSelectedTextLayerId] = useState<string | null>(null);
@@ -342,6 +349,53 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
       setMessage("Your edit is saved privately. The original storyboard and source media remain unchanged.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Editor settings could not be saved."); }
     finally { setSaving(false); }
+  }
+
+  async function submitFounderDecision(action: "approve_final" | "request_revision") {
+    if (decisionBusy || !review.video_url) return;
+    if (action === "request_revision" && !revisionInstructions.trim()) {
+      setError("Add revision instructions before requesting changes.");
+      return;
+    }
+    setDecisionBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/studio/production/founder-review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          job_id: review.job_id,
+          action,
+          note: action === "request_revision" ? revisionInstructions.trim() : "",
+        }),
+      });
+      const result = await readApiResponse(response, action === "approve_final" ? "Approving the private video" : "Requesting revisions");
+      setReviewStatus(result.status);
+      setReviewNote(action === "request_revision" ? revisionInstructions.trim() : "");
+      setMessage(result.message || (action === "approve_final" ? "Approved privately." : "Revision requested."));
+      if (action === "request_revision") setRevisionInstructions("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The Founder decision could not be saved.");
+    } finally {
+      setDecisionBusy(false);
+    }
+  }
+
+  function loadSavedVersionForEditing(version: NonNullable<Review["video_versions"]>[number]) {
+    if (!version.editor_state || !Array.isArray(version.editor_state.slides)) {
+      setError("This older render has no saved editable layout. You can preview it, but its original text and layout settings cannot be restored automatically.");
+      return;
+    }
+    setSettings(defaultState({ ...review, editor_state: version.editor_state }));
+    setPreviewUrl(version.signed_url || review.video_url || null);
+    setPreviewingVersion(Number(version.version || 0) || null);
+    setSelected(0);
+    setPanel("scene");
+    setSelectedTextLayerId(null);
+    setEditingTextLayerId(null);
+    setSelectedLayer("sceneText");
+    setEditingLayer(null);
+    setError("");
+    setMessage("Loaded the saved edit settings from version " + String(version.version || "earlier") + ". Your original render is preserved. Save the edit, then render a new private version to create an updated cut.");
   }
 
   async function uploadSoundtrack(event: React.ChangeEvent<HTMLInputElement>) {
@@ -609,6 +663,9 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
       const saved = await readApiResponse(completeResponse, "Finalizing your private video");
       if (!saved.video_url) throw new Error(saved.error || "The private video was saved, but its preview link is unavailable.");
       setPreviewUrl(saved.video_url);
+      setPreviewingVersion(null);
+      setReviewStatus("awaiting_review");
+      setReviewNote("");
       setMessage("Private version " + String(saved.video_version || "") + " saved. It is waiting for your Founder review and has not been published.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Video render failed.");
@@ -638,6 +695,28 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">{error}</p>}
     {message && <p role="status" className="rounded-xl border border-[#D8CEC2] bg-[#F5F0E9] p-3 text-sm text-[#514941]">{message}</p>}
     {busy && <div className="rounded-xl border border-[#D8CEC2] bg-white p-4"><div className="h-2 overflow-hidden rounded-full bg-[#EAE4DB]"><div className="h-full bg-black transition-all" style={{ width: progress + "%" }} /></div><p className="mt-2 text-xs text-[#75685D]">Rendering and saving privately · {progress}% · keep this tab open</p></div>}
+
+    {review.video_url && <section className="rounded-xl border border-[#D8CEC2] bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-wider text-[#765D4B]">Founder review · private approval</p>
+          <h3 className="mt-1 text-lg font-bold">{reviewStatus === "approved_private" ? "Approved privately" : reviewStatus === "revision_requested" ? "Revision requested" : "Ready for your decision"}</h3>
+          <p className="mt-1 text-xs text-[#75685D]">Approval records your decision only. This video remains private and is not published.</p>
+        </div>
+        <span className={"rounded-full px-3 py-2 text-[10px] font-bold " + (reviewStatus === "approved_private" ? "bg-[#E5EEE4] text-[#2F5D38]" : "bg-[#F5F0E9] text-[#765D4B]")}>{reviewStatus.replace(/_/g, " ").toUpperCase()}</span>
+      </div>
+      {reviewNote && <p className="mt-3 rounded-lg bg-[#F5F0E9] p-3 text-xs leading-5">Latest Founder note: {reviewNote}</p>}
+      {previewingVersion !== null && <p className="mt-3 rounded-lg bg-[#FFF6E8] p-3 text-xs text-[#75511F]">You are previewing an earlier saved version. Approval below always applies to the latest saved render, not this comparison preview.</p>}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" onClick={() => void submitFounderDecision("approve_final")} disabled={decisionBusy || reviewStatus === "approved_private"} className="rounded-full bg-black px-4 py-2.5 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">{decisionBusy ? "Saving decision…" : reviewStatus === "approved_private" ? "Approved privately ✓" : "Approve final (keep private)"}</button>
+      </div>
+      <div className="mt-4 border-t border-[#E5DDD4] pt-4">
+        <label className="block text-xs font-semibold">Request changes instead
+          <textarea value={revisionInstructions} onChange={(event) => setRevisionInstructions(event.target.value)} rows={2} maxLength={4000} placeholder="Write what you want corrected…" className="mt-2 w-full rounded-lg border border-[#D8CEC2] p-3 text-sm"/>
+        </label>
+        <button type="button" onClick={() => void submitFounderDecision("request_revision")} disabled={decisionBusy || !revisionInstructions.trim()} className="mt-2 rounded-full border border-[#BFB3A6] px-4 py-2.5 text-xs font-bold disabled:opacity-40">Request revision</button>
+      </div>
+    </section>}
 
     <section className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_390px]">
       <div className="space-y-3">
@@ -823,7 +902,22 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
         </div>)}
       </div>
     </section>
-    {Array.isArray(review.video_versions) && review.video_versions.length > 0 && <section className="rounded-xl border border-[#D8CEC2] bg-white p-4"><h3 className="font-bold">Earlier saved versions</h3><p className="mt-1 text-xs text-[#75685D]">Previous private renders are retained in production storage. New edits create another version; they do not replace the source file.</p><ul className="mt-3 space-y-2">{review.video_versions.map((version, index) => <li key={String(version.version || index)} className="flex justify-between gap-3 text-xs"><span>Version {version.version || (review.video_versions!.length - index)} · {version.title || "Private render"}</span>{version.signed_url ? <button onClick={() => setPreviewUrl(version.signed_url!)} className="font-bold underline">Preview earlier version</button> : <span className="text-[#75685D]">{version.mime_type || "Video"}</span>}</li>)}</ul></section>}
+    {Array.isArray(review.video_versions) && review.video_versions.length > 0 && <section className="rounded-xl border border-[#D8CEC2] bg-white p-4">
+      <h3 className="font-bold">Earlier saved versions</h3>
+      <p className="mt-1 text-xs text-[#75685D]">Preview old renders or restore their saved editing settings. Restoring settings never overwrites the old video; rendering creates another private version.</p>
+      <ul className="mt-3 space-y-3">{review.video_versions.map((version, index) => <li key={String(version.version || index)} className="rounded-lg border border-[#E3DAD0] p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-bold">Version {version.version || (review.video_versions!.length - index)} · {version.title || "Private render"}</span>
+          <span className="text-[10px] text-[#75685D]">{version.rendered_at ? new Date(version.rendered_at).toLocaleString() : version.mime_type || "Saved render"}</span>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {version.signed_url && <button type="button" onClick={() => { setPreviewUrl(version.signed_url!); setPreviewingVersion(Number(version.version || 0) || null); }} className="rounded-full border border-[#BFB3A6] px-3 py-2 text-[10px] font-bold">Preview earlier version</button>}
+          {version.editor_state?.slides?.length
+            ? <button type="button" onClick={() => loadSavedVersionForEditing(version)} disabled={busy || saving} className="rounded-full bg-[#765D4B] px-3 py-2 text-[10px] font-bold text-white disabled:opacity-40">Load this version to edit</button>
+            : <span className="self-center text-[10px] text-[#8A7A6B]">Original layout settings not archived</span>}
+        </div>
+      </li>)}</ul>
+    </section>}
     <canvas ref={canvasRef} className="hidden" />
   </main>;
 }

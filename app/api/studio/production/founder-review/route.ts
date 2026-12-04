@@ -4,23 +4,26 @@ import { getFounderContext } from "@/lib/supabase/founder";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const JOB_ID = "557f1bad-ccfe-4f0d-a764-6480b3218040";
+// Retain the original default for older callers; the editor always supplies job_id.
+const LEGACY_DEFAULT_JOB_ID = "557f1bad-ccfe-4f0d-a764-6480b3218040";
 
-async function getJob(founder: any) {
+async function getJob(founder: any, jobId: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(jobId)) return null;
   const { data, error } = await founder.supabase
     .from("studio_production_jobs")
     .select("id,project_id,status,manifest,created_at,updated_at")
-    .eq("id", JOB_ID)
+    .eq("id", jobId)
     .eq("user_id", founder.userId)
     .maybeSingle();
   if (error || !data || data.manifest?.publication_status !== "private") return null;
   return data;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const founder = await getFounderContext();
   if (!founder) return NextResponse.json({ error: "Verified founder identity required." }, { status: 401 });
-  const job = await getJob(founder);
+  const requested = new URL(request.url).searchParams.get("job_id") || LEGACY_DEFAULT_JOB_ID;
+  const job = await getJob(founder, requested);
   if (!job || job.manifest?.video?.status !== "rendered_private" || !job.manifest?.video?.storage_path) {
     return NextResponse.json({ item: null });
   }
@@ -45,12 +48,17 @@ export async function GET() {
 export async function POST(request: Request) {
   const founder = await getFounderContext();
   if (!founder) return NextResponse.json({ error: "Verified founder identity required." }, { status: 401 });
-  const job = await getJob(founder);
+
+  let body: any;
+  try { body = await request.json(); }
+  catch { return NextResponse.json({ error: "Invalid Founder decision." }, { status: 400 }); }
+
+  const jobId = typeof body?.job_id === "string" ? body.job_id : LEGACY_DEFAULT_JOB_ID;
+  const job = await getJob(founder, jobId);
   if (!job || job.manifest?.video?.status !== "rendered_private" || !job.manifest?.video?.storage_path) {
     return NextResponse.json({ error: "A verified private video is required before a Founder decision can be recorded." }, { status: 404 });
   }
-  let body: any;
-  try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid Founder decision." }, { status: 400 }); }
+
   const action = body?.action;
   const note = typeof body?.note === "string" ? body.note.trim().slice(0, 4000) : "";
   if (action !== "request_revision" && action !== "approve_final") {
@@ -59,6 +67,7 @@ export async function POST(request: Request) {
   if (action === "request_revision" && !note) {
     return NextResponse.json({ error: "Please add revision instructions so the production team knows what to correct." }, { status: 400 });
   }
+
   const now = new Date().toISOString();
   const manifest = {
     ...(job.manifest || {}),
@@ -78,6 +87,7 @@ export async function POST(request: Request) {
     .eq("user_id", founder.userId)
     .select("id")
     .maybeSingle();
+
   if (error || !updated) return NextResponse.json({ error: "Your decision could not be saved. The video remains private and unchanged." }, { status: 503 });
   return NextResponse.json({
     ok: true,
