@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
 import { getFounderContext } from "@/lib/supabase/founder";
 import { bufferGraphQL, safeErrorMessage } from "@/lib/studio/buffer";
 
@@ -57,6 +58,45 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
     return NextResponse.json({ error: safeErrorMessage(error) }, { status: 503 });
   }
 
+  const assetIds = Array.isArray(post.metadata?.asset_ids) ? post.metadata.asset_ids.filter((value: unknown): value is string => typeof value === "string") : [];
+  const bufferAssets: Array<{ image: { url: string } }> = [];
+  const publishedPaths: string[] = [];
+  if (assetIds.length) {
+    const { data: assets, error: assetError } = await founder.supabase.from("studio_assets")
+      .select("id,storage_path,file_name,mime_type,size_bytes,approval_status")
+      .eq("user_id", founder.userId).eq("approval_status", "approved").in("id", assetIds);
+    if (assetError || !assets || assets.length !== assetIds.length) {
+      return NextResponse.json({ error: "One or more selected images are no longer approved or available." }, { status: 409 });
+    }
+    const extensions: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+    for (const asset of assets) {
+      const extension = extensions[asset.mime_type];
+      if (!extension || asset.size_bytes > 15 * 1024 * 1024) {
+        return NextResponse.json({ error: "A selected image uses an unsupported format or exceeds 15 MB." }, { status: 400 });
+      }
+      const { data: file, error: downloadError } = await founder.supabase.storage.from("studio-assets").download(asset.storage_path);
+      if (downloadError || !file) {
+        for (const path of publishedPaths) await founder.supabase.storage.from("studio-social-publishing").remove([path]);
+        return NextResponse.json({ error: "An approved image could not be read from the private Creative Library." }, { status: 503 });
+      }
+      const publicPath = `${founder.userId}/${id}/${randomUUID()}.${extension}`;
+      const { error: uploadError } = await founder.supabase.storage.from("studio-social-publishing").upload(publicPath, file, {
+        contentType: asset.mime_type, cacheControl: "31536000", upsert: false,
+      });
+      if (uploadError) {
+        for (const path of publishedPaths) await founder.supabase.storage.from("studio-social-publishing").remove([path]);
+        return NextResponse.json({ error: "An approved image could not be prepared for Buffer. Nothing was scheduled." }, { status: 503 });
+      }
+      publishedPaths.push(publicPath);
+      const { data: publicData } = founder.supabase.storage.from("studio-social-publishing").getPublicUrl(publicPath);
+      if (!publicData.publicUrl.startsWith("https://")) {
+        for (const path of publishedPaths) await founder.supabase.storage.from("studio-social-publishing").remove([path]);
+        return NextResponse.json({ error: "A public media URL could not be created. Nothing was scheduled." }, { status: 503 });
+      }
+      bufferAssets.push({ image: { url: publicData.publicUrl } });
+    }
+  }
+
   const now = new Date().toISOString();
   const { data: updatedApproval, error: approvalUpdateError } = await founder.supabase.from("approvals")
     .update({ status: "approved", reviewed_at: now })
@@ -75,11 +115,13 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
       input: {
         text: post.caption, channelId, schedulingType,
         mode: "customScheduled", dueAt: dueAt.toISOString(),
+        ...(bufferAssets.length ? { assets: bufferAssets } : {}),
       },
     });
     const created = result.createPost?.post;
     if (!created?.id) {
       const reason = result.createPost?.message || "Buffer did not confirm the schedule.";
+      for (const path of publishedPaths) await founder.supabase.storage.from("studio-social-publishing").remove([path]);
       await founder.supabase.from("approvals").update({ status: "pending", reviewed_at: null })
         .eq("id", approval.id).eq("user_id", founder.userId).eq("status", "approved");
       await founder.supabase.from("social_posts").update({
@@ -95,6 +137,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
       founder_approved_at: now, founder_approved_by: founder.userId,
       publishing_state: "scheduled_in_buffer", buffer_post_id: created.id,
       buffer_status: created.status ?? "scheduled", scheduling_type: schedulingType,
+      published_media_paths: publishedPaths,
     };
     const { error: saveError } = await founder.supabase.from("social_posts").update({
       status: "scheduled", external_post_id: created.id, metadata, error_message: null, updated_at: now,
