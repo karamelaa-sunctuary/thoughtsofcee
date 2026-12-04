@@ -53,6 +53,7 @@ export async function PATCH(request: Request) {
     position_y: number(slide?.position_y, 0, 100, 50),
     image_fit: slide?.image_fit === "contain" ? "contain" : "cover",
     show_speaker: slide?.show_speaker !== false,
+    show_caption: slide?.show_caption !== false,
     text_x: number(slide?.text_x, 0, 100, 50),
     text_y: number(slide?.text_y, 0, 100, 50),
     text_rotation: number(slide?.text_rotation, -45, 45, 0),
