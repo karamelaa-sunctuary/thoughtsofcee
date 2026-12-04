@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 
 type Word = { text: string; start: number; end: number };
 type Slide = {
@@ -46,6 +47,18 @@ type EditorState = {
 type Clip = { start: number; end: number; words: Word[] };
 type TimelineScene = { slide: Slide; edit: SceneEdit; image: HTMLImageElement; clip: Clip | null; speaker: "kar" | "mini" | "none"; start: number; duration: number };
 type CanvasLayer = "title" | "sceneText" | "speaker" | "brand" | "caption";
+async function readApiResponse(response: Response, operation: string) {
+  const raw = await response.text();
+  let result: any;
+  try { result = raw ? JSON.parse(raw) : {}; }
+  catch {
+    const detail = raw.replace(/\s+/g, " ").slice(0, 180);
+    throw new Error(operation + " failed (HTTP " + response.status + "). " + (detail || "The server returned an unreadable response."));
+  }
+  if (!response.ok) throw new Error(result?.error || (operation + " failed (HTTP " + response.status + ")."));
+  return result;
+}
+
 
 const FONT_OPTIONS = ["Arial", "Georgia", "Impact", "Courier New", "Trebuchet MS", "Times New Roman"];
 const DEFAULTS = {
@@ -499,20 +512,37 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
       if (blob.size > 45 * 1024 * 1024) throw new Error("This render is larger than the current private vault upload limit. Reduce scene duration or use a lower-complexity soundtrack.");
       setProgress(100);
       setMessage("Saving a new private version. Your previous video will be retained.");
-      const form = new FormData();
-      form.append("video", blob, "thoughts-of-cee-private-edit.webm");
-      form.append("title", settings.title || review.title);
-      form.append("job_id", review.job_id);
-      form.append("editor_settings", JSON.stringify(settings));
       const draftResponse = await fetch("/api/studio/production/review", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ job_id: review.job_id, editor_state: settings }),
       });
-      const draftResult = await draftResponse.json();
-      if (!draftResponse.ok) throw new Error(draftResult.error || "Editor settings could not be saved before rendering.");
-      const saveResponse = await fetch("/api/studio/production/video-save", { method: "POST", body: form });
-      const saved = await saveResponse.json();
-      if (!saveResponse.ok || !saved.video_url) throw new Error(saved.error || "The new private video could not be saved.");
+      await readApiResponse(draftResponse, "Saving your editor settings");
+
+      // Do not proxy rendered video through a Vercel function; request bodies are much smaller than media files.
+      // Create a one-use upload token, send the binary directly to private Supabase Storage, then finalize the manifest.
+      const mimeType = blob.type.toLowerCase().split(";")[0] || "video/webm";
+      const prepareResponse = await fetch("/api/studio/production/video-save", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "prepare", job_id: review.job_id, mime_type: mimeType, size_bytes: blob.size }),
+      });
+      const prepared = await readApiResponse(prepareResponse, "Preparing the private video upload");
+      if (!prepared.path || !prepared.token) throw new Error("The secure upload link was incomplete.");
+
+      const supabase = createClient();
+      const { error: uploadError } = await supabase.storage.from("studio-production")
+        .uploadToSignedUrl(prepared.path, prepared.token, blob, { contentType: mimeType, upsert: false });
+      if (uploadError) throw new Error("The private storage upload failed: " + uploadError.message);
+
+      setMessage("Video uploaded privately. Finalizing your new version…");
+      const completeResponse = await fetch("/api/studio/production/video-save", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "complete", job_id: review.job_id, path: prepared.path,
+          mime_type: mimeType, size_bytes: blob.size, title: settings.title || review.title,
+        }),
+      });
+      const saved = await readApiResponse(completeResponse, "Finalizing your private video");
+      if (!saved.video_url) throw new Error(saved.error || "The private video was saved, but its preview link is unavailable.");
       setPreviewUrl(saved.video_url);
       setMessage("Private version " + String(saved.video_version || "") + " saved. It is waiting for your Founder review and has not been published.");
     } catch (cause) {
