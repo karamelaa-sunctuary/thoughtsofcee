@@ -7,7 +7,7 @@ type Channel = { id: string; name: string; platform: string; type?: string | nul
 type Org = { organization: { id: string; name: string }; channels: Channel[] };
 type QueueItem = { id: string; platform: string; caption: string; scheduled_at: string; status: string; metadata?: Record<string, any>; media_preview?: Array<{ id: string; file_name: string; url: string | null }>; video_preview?: string | null };
 type ApprovedAsset = { id: string; file_name: string; mime_type: string; size_bytes: number; asset_type: string; character_name?: string | null; campaign?: string | null; signed_url: string | null };
-type ApprovedVideo = { id: string; title: string; mime_type: string; size_bytes: number; signed_url: string | null };
+type ApprovedVideo = { id: string; task_id?: string | null; title: string; mime_type: string; size_bytes: number; signed_url: string | null; script_caption?: string | null; caption_source?: string | null };
 
 export default function PublishingDesk() {
   const [organizations, setOrganizations] = useState<Org[]>([]);
@@ -20,6 +20,7 @@ export default function PublishingDesk() {
   const [channelId, setChannelId] = useState("");
   const [platform, setPlatform] = useState("instagram");
   const [caption, setCaption] = useState("");
+  const [captionSource, setCaptionSource] = useState<"minions" | "edited" | "manual" | "missing">("manual");
   const [contentTitle, setContentTitle] = useState("");
   const [selectedContentPieceId, setSelectedContentPieceId] = useState("");
   const [scheduledAt, setScheduledAt] = useState("");
@@ -93,7 +94,7 @@ export default function PublishingDesk() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Could not save post.");
-      setCaption(""); setContentTitle(""); setSelectedContentPieceId(""); setSelectedAssetIds([]); setSelectedVideoJobId(""); setMessage("Saved privately. It is awaiting your final approval and has not been sent to Buffer.");
+      setCaption(""); setCaptionSource("manual"); setContentTitle(""); setSelectedContentPieceId(""); setSelectedAssetIds([]); setSelectedVideoJobId(""); setMessage("Saved privately. It is awaiting your final approval and has not been sent to Buffer.");
       await load();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not save post."); }
     finally { setBusy(false); }
@@ -192,14 +193,38 @@ export default function PublishingDesk() {
         </fieldset>
         <fieldset className="space-y-2"><legend className="text-sm font-medium">Final Founder-approved production video (optional)</legend>
           {videos.length === 0 ? <p className="text-xs text-neutral-500">No final-approved videos available. A video must first be approved in Production Room.</p> : <div className="space-y-2">{videos.map((video) => <label key={video.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border p-2 text-xs ${selectedVideoJobId === video.id ? "border-black bg-neutral-100" : "border-neutral-200"}`}>
-            <input type="radio" name="production-video" checked={selectedVideoJobId === video.id} onChange={() => { setSelectedVideoJobId(video.id); setSelectedAssetIds([]); }} />
+            <input type="radio" name="production-video" checked={selectedVideoJobId === video.id} onChange={() => {
+              setSelectedVideoJobId(video.id);
+              setSelectedAssetIds([]);
+              setContentTitle(video.title);
+              setSelectedContentPieceId("");
+              if (video.script_caption) {
+                setCaption(video.script_caption);
+                setCaptionSource("minions");
+              } else {
+                setCaption("");
+                setCaptionSource("missing");
+              }
+            }} />
             <span className="min-w-0 flex-1"><span className="block truncate font-medium">{video.title}</span><span className="text-neutral-500">{video.mime_type} · {(video.size_bytes / 1024 / 1024).toFixed(1)} MB</span></span>
             {video.signed_url && <video src={video.signed_url} className="h-14 w-14 rounded object-cover" muted playsInline />}
           </label>)}</div>}
         </fieldset>
-        <label className="block space-y-1 text-sm">Caption
-          <textarea required maxLength={5000} rows={7} className="w-full rounded-lg border p-3" value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Write the platform-specific caption…" />
-        </label>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label htmlFor="publishing-caption" className="block text-sm font-medium">Caption</label>
+            {selectedVideoJobId && captionSource === "minions" && <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-800">MINION-GENERATED · READY TO EDIT</span>}
+            {selectedVideoJobId && captionSource === "edited" && <span className="rounded-full border border-[#D8CEC4] bg-[#F7F3EE] px-2.5 py-1 text-[10px] font-semibold text-[#765D4B]">MINION DRAFT · EDITED BY YOU</span>}
+            {selectedVideoJobId && captionSource === "missing" && <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[10px] font-semibold text-amber-800">NO SCRIPT CAPTION FOUND</span>}
+          </div>
+          {selectedVideoJobId && captionSource !== "missing" && captionSource !== "manual" && <p className="text-xs text-neutral-500">Prepared by the Content Team and saved with the approved script. Edit it for {platform} before saving the post.</p>}
+          {selectedVideoJobId && captionSource === "missing" && <p className="text-xs text-amber-800">This production has no saved Content Team caption. Open Content Team to create or complete its caption before preparing this post.</p>}
+          <textarea id="publishing-caption" required maxLength={5000} rows={8} className="w-full rounded-lg border p-3" value={caption} onChange={(e) => {
+            setCaption(e.target.value);
+            if (selectedVideoJobId && (captionSource === "minions" || captionSource === "edited")) setCaptionSource("edited");
+            else if (!selectedVideoJobId) setCaptionSource("manual");
+          }} placeholder={selectedVideoJobId ? "The approved Content Team caption will appear here…" : "Select an approved production video to load its Content Team caption, or write your post copy…"} />
+        </div>
         <label className="block space-y-1 text-sm">Schedule date and time
           <input required type="datetime-local" className="w-full rounded-lg border p-2" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} />
         </label>

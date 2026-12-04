@@ -17,7 +17,7 @@ export async function GET() {
     return { id: asset.id, file_name: asset.file_name, mime_type: asset.mime_type, size_bytes: asset.size_bytes, asset_type: asset.asset_type, character_name: asset.character_name, campaign: asset.campaign, signed_url: signed?.signedUrl ?? null };
   }));
   const { data: jobs } = await founder.supabase.from("studio_production_jobs")
-    .select("id,manifest,updated_at")
+    .select("id,task_id,manifest,updated_at")
     .eq("user_id", founder.userId)
     .eq("manifest->founder_review->>status", "approved_private")
     .eq("manifest->video->>status", "rendered_private")
@@ -27,7 +27,22 @@ export async function GET() {
     const mimeType = typeof job.manifest?.video?.mime_type === "string" ? job.manifest.video.mime_type : "";
     if (!path || !["video/webm", "video/mp4"].includes(mimeType)) return null;
     const { data: signed } = await founder.supabase.storage.from("studio-production").createSignedUrl(path, 3600);
-    return { id: job.id, title: String(job.manifest?.title || job.manifest?.video?.title || "Approved production video"), mime_type: mimeType, size_bytes: Number(job.manifest?.video?.size_bytes || job.manifest?.video?.bytes || 0), signed_url: signed?.signedUrl ?? null };
+    let scriptCaption: string | null = null;
+    if (typeof job.task_id === "string" && job.task_id) {
+      const { data: contentReview } = await founder.supabase.rpc("studio_content_review_get", { p_task_id: job.task_id });
+      const candidate = contentReview?.package?.scriptwriter?.caption;
+      scriptCaption = typeof candidate === "string" && candidate.trim() ? candidate.trim().slice(0, 5000) : null;
+    }
+    return {
+      id: job.id,
+      task_id: job.task_id,
+      title: String(job.manifest?.title || job.manifest?.video?.title || "Approved production video"),
+      mime_type: mimeType,
+      size_bytes: Number(job.manifest?.video?.size_bytes || job.manifest?.video?.bytes || 0),
+      signed_url: signed?.signedUrl ?? null,
+      script_caption: scriptCaption,
+      caption_source: scriptCaption ? "content_team_scriptwriter" : null,
+    };
   }));
   return NextResponse.json({ assets, videos: videos.filter(Boolean) });
 }
