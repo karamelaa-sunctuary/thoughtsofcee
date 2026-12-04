@@ -30,7 +30,7 @@ type Review = {
 type Asset = { id: string; file_name: string; mime_type: string; signed_url: string | null; character_name?: string | null };
 type SceneEdit = {
   slide_number: number; asset_id: string | null; screen_text: string; caption_text: string; duration_seconds: number;
-  zoom: number; position_x: number; position_y: number; image_fit: "cover" | "contain"; show_speaker: boolean;
+  zoom: number; position_x: number; position_y: number; image_fit: "cover" | "contain"; show_speaker: boolean; show_caption: boolean;
   text_x: number; text_y: number; text_rotation: number; speaker_x: number; speaker_y: number;
 };
 type EditorState = {
@@ -70,6 +70,7 @@ function defaultState(review: Review): EditorState {
       position_y: Number(previous?.position_y ?? 50),
       image_fit: previous?.image_fit === "contain" ? "contain" : "cover",
       show_speaker: previous?.show_speaker !== false,
+      show_caption: previous?.show_caption !== false,
       text_x: Number(previous?.text_x ?? 50),
       text_y: Number(previous?.text_y ?? (saved.textPosition === "top" ? 25 : saved.textPosition === "bottom" ? 75 : 50)),
       text_rotation: Number(previous?.text_rotation ?? 0),
@@ -456,7 +457,7 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
           ctx!.fillStyle = "#EAE4DB";
           ctx!.fillText(scene.speaker === "mini" ? "MINI KAR" : "KAR", scene.edit.speaker_x / 100 * width, scene.edit.speaker_y / 100 * height);
         }
-        if (settings.showDialogueCaptions && scene.clip) {
+        if (settings.showDialogueCaptions && scene.edit.show_caption && scene.clip) {
           const visibleWords = scene.clip.words.filter((word) => elapsed >= scene.start + (word.start - scene.clip!.start)).slice(-7);
           const originalCaption = scene.slide.dialogue.replace(/^(Mini\s+Kar|Kar)\s*:\s*/i, "");
           const editedCaption = scene.edit.caption_text.trim();
@@ -529,7 +530,7 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
   if (!review.slides.length) return <p className="rounded-xl border p-5 text-sm">No scenes are available in this production.</p>;
   const selectedAssetId = selectedEdit?.asset_id || "";
   const hasMiniVoiceTrack = Boolean(review.mini_kar_audio_url && review.mini_kar_voice?.status === "rendered_private");
-  const speaker = /^Mini\s+Kar\s*:/i.test(selectedSlide?.dialogue || "") ? "Mini Kar" : /^Kar\s*:/i.test(selectedSlide?.dialogue || "") || (Boolean(selectedSlide?.dialogue.trim()) && review.voice_status === "rendered_private" && !hasMiniVoiceTrack) ? "Kar" : selectedSlide?.dialogue.trim() ? "Needs voice label" : "No dialogue";
+  const speaker = /^Mini\s+Kar\s*:/i.test(selectedSlide?.dialogue || "") ? "Mini Kar" : /^Kar\s*:/i.test(selectedSlide?.dialogue || "") || (Boolean(selectedSlide?.dialogue.trim()) && !hasMiniVoiceTrack) ? "Kar" : selectedSlide?.dialogue.trim() ? "Needs voice label" : "No dialogue";
   const imageUrl = imageFor(selected);
 
   return <main className="space-y-5">
@@ -557,7 +558,7 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
           {selectedEdit.show_speaker && speaker !== "No dialogue" && (editingLayer === "speaker"
             ? <textarea autoFocus value={speaker} onPointerDown={(event) => event.stopPropagation()} onChange={() => {}} onBlur={() => setEditingLayer(null)} className="absolute z-20 w-[42%] resize-none rounded border border-white bg-black/70 px-2 py-1 text-center text-[9px] font-bold tracking-widest text-white" style={{ left: selectedEdit.speaker_x + "%", top: selectedEdit.speaker_y + "%", transform: "translate(-50%,-50%)" }} />
             : <div onDoubleClick={(event) => { event.stopPropagation(); setSelectedLayer("speaker"); setEditingLayer("speaker"); }} onPointerDown={(event) => beginCanvasDrag(event, "speaker")} className={"absolute z-10 cursor-move rounded px-2 py-1 text-[9px] font-bold tracking-widest text-white " + (selectedLayer === "speaker" ? "ring-2 ring-white ring-offset-2 ring-offset-black/30" : "")} style={{ left: selectedEdit.speaker_x + "%", top: selectedEdit.speaker_y + "%", transform: "translate(-50%,-50%)", touchAction: "none" }}>{speaker.toUpperCase()}</div>)}
-          {settings.showDialogueCaptions && selectedEdit.caption_text.trim() && (editingLayer === "caption"
+          {settings.showDialogueCaptions && selectedEdit.show_caption && selectedEdit.caption_text.trim() && (editingLayer === "caption"
             ? <textarea autoFocus value={selectedEdit.caption_text} onPointerDown={(event) => event.stopPropagation()} onChange={(event) => updateScene(selected, { caption_text: event.target.value })} onBlur={() => setEditingLayer(null)} onKeyDown={(event) => { if (event.key === "Escape") setEditingLayer(null); }} className="absolute z-20 w-[88%] resize rounded border border-white bg-black/70 px-2 py-1 text-center text-[10px] font-bold text-white" style={{ left: settings.caption_x + "%", top: settings.caption_y + "%", transform: "translate(-50%,-50%)" }} />
             : <div onDoubleClick={(event) => { event.stopPropagation(); setSelectedLayer("caption"); setEditingLayer("caption"); }} onPointerDown={(event) => beginCanvasDrag(event, "caption")} className={"absolute z-10 w-[88%] cursor-move rounded px-2 py-1 text-center text-[10px] font-bold text-white " + (selectedLayer === "caption" ? "ring-2 ring-white ring-offset-2 ring-offset-black/30" : "")} style={{ left: settings.caption_x + "%", top: settings.caption_y + "%", transform: "translate(-50%,-50%)", touchAction: "none" }}>{selectedEdit.caption_text}</div>)}
           {settings.showBrand && (editingLayer === "brand"
@@ -566,7 +567,11 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#D8CEC2] bg-white p-3">
           <p className="text-[10px] text-[#75685D]">Drag to move · double-click a text layer to type directly · Selected: <strong>{selectedLayer === "sceneText" ? "Scene text" : selectedLayer === "title" ? "Video title" : selectedLayer === "speaker" ? "Character label" : selectedLayer === "brand" ? "Brand mark" : "Dialogue caption"}</strong></p>
-          <button type="button" onClick={resetCanvasLayout} disabled={busy} className="text-[10px] font-bold underline disabled:opacity-40">Reset layout</button>
+          <div className="flex flex-wrap items-center gap-3">
+            {selectedLayer === "speaker" && <button type="button" onClick={() => updateScene(selected, { show_speaker: false })} disabled={busy} className="text-[10px] font-bold text-[#8B3327] underline disabled:opacity-40">Remove character badge</button>}
+            {selectedLayer === "caption" && <button type="button" onClick={() => updateScene(selected, { show_caption: false })} disabled={busy} className="text-[10px] font-bold text-[#8B3327] underline disabled:opacity-40">Remove dialogue caption</button>}
+            <button type="button" onClick={resetCanvasLayout} disabled={busy} className="text-[10px] font-bold underline disabled:opacity-40">Reset layout</button>
+          </div>
         </div>
         <p className="mx-auto max-w-[330px] text-center text-[10px] text-[#75685D]">Canvas edits are saved with your private project and applied to the rendered video. Drag the text, title, label, captions or brand mark to place them exactly.</p>
         {previewUrl && <div className="rounded-xl border border-[#D8CEC2] bg-white p-4"><div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">Latest private video version</h3><span className="rounded-full bg-[#EAE4DB] px-2 py-1 text-[9px] font-bold">NOT PUBLISHED</span></div><video key={previewUrl} controls playsInline src={previewUrl} className="mt-3 max-h-[65vh] w-full rounded-lg bg-black"/><a href={previewUrl} download className="mt-3 inline-block text-xs font-bold underline">Download private render</a></div>}
@@ -602,7 +607,8 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
           <label className="block text-xs font-semibold">Scene duration · {selectedEdit.duration_seconds.toFixed(1)} sec
             <input type="range" min="2" max="20" step="0.5" value={selectedEdit.duration_seconds} onChange={(event) => updateScene(selected, { duration_seconds: Number(event.target.value) })} className="mt-2 w-full"/>
           </label>
-          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={selectedEdit.show_speaker} onChange={(event) => updateScene(selected, { show_speaker: event.target.checked })}/> Show character label</label>
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={selectedEdit.show_speaker} onChange={(event) => updateScene(selected, { show_speaker: event.target.checked })}/> Show character badge</label>
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={selectedEdit.show_caption} onChange={(event) => updateScene(selected, { show_caption: event.target.checked })}/> Show this scene's spoken caption</label>
         </section>}
 
         {panel === "type" && <section className="space-y-3 rounded-xl border border-[#D8CEC2] bg-white p-4">
