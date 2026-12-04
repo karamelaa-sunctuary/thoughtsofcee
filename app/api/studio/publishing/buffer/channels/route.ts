@@ -66,7 +66,6 @@ export async function GET() {
           name: string;
           service: string;
           type?: string | null;
-          metadata?: { defaultToReminders?: boolean | null } | null;
         }>;
       }>(`query FounderStudioBufferChannels {
         channels(input: { organizationId: "${organization.id}" }) {
@@ -74,9 +73,6 @@ export async function GET() {
           name
           service
           type
-          metadata {
-            defaultToReminders
-          }
         }
       }`);
 
@@ -87,7 +83,6 @@ export async function GET() {
           name: channel.name,
           platform: channel.service,
           type: channel.type ?? null,
-          defaultToReminders: channel.metadata?.defaultToReminders ?? null,
         })),
       };
     }));
