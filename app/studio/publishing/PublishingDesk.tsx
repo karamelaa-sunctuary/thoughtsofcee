@@ -20,6 +20,8 @@ export default function PublishingDesk() {
   const [channelId, setChannelId] = useState("");
   const [platform, setPlatform] = useState("instagram");
   const [caption, setCaption] = useState("");
+  const [contentTitle, setContentTitle] = useState("");
+  const [selectedContentPieceId, setSelectedContentPieceId] = useState("");
   const [scheduledAt, setScheduledAt] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -55,6 +57,10 @@ export default function PublishingDesk() {
 
   const channels = organizations.find((org) => org.organization.id === organizationId)?.channels ?? [];
   const filtered = channels.filter((channel) => channel.platform.toLowerCase() === platform);
+  const contentPieces = Array.from(new Map(items.filter((item) => item.metadata?.content_piece_id && item.metadata?.content_piece_title).map((item) => [item.metadata!.content_piece_id, { id: String(item.metadata!.content_piece_id), title: String(item.metadata!.content_piece_title) }])).values());
+  const now = new Date();
+  const monthPosts = items.filter((item) => { const date = new Date(item.scheduled_at); return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth(); });
+  const monthlyPieces = new Set(monthPosts.map((item) => item.metadata?.content_piece_id).filter(Boolean)).size;
 
   async function createPost(event: React.FormEvent) {
     event.preventDefault();
@@ -62,11 +68,11 @@ export default function PublishingDesk() {
     try {
       const response = await fetch("/api/studio/publishing/posts", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ organizationId, channelId, platform, caption, scheduledAt, assetIds: selectedAssetIds, videoJobId: selectedVideoJobId || undefined }),
+        body: JSON.stringify({ organizationId, channelId, platform, caption, scheduledAt, assetIds: selectedAssetIds, videoJobId: selectedVideoJobId || undefined, contentTitle, contentPieceId: selectedContentPieceId || undefined }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Could not save post.");
-      setCaption(""); setSelectedAssetIds([]); setSelectedVideoJobId(""); setMessage("Saved privately. It is awaiting your final approval and has not been sent to Buffer.");
+      setCaption(""); setContentTitle(""); setSelectedContentPieceId(""); setSelectedAssetIds([]); setSelectedVideoJobId(""); setMessage("Saved privately. It is awaiting your final approval and has not been sent to Buffer.");
       await load();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not save post."); }
     finally { setBusy(false); }
@@ -108,6 +114,9 @@ export default function PublishingDesk() {
       <p className="max-w-2xl text-sm text-neutral-600">Prepare platform-specific posts using approved Creative Library images or final Founder-approved production videos, review the exact caption, media and schedule, then approve. Nothing is sent to Buffer until you approve it.</p>
     </header>
     <div className="rounded-2xl border border-neutral-200 bg-white p-5 text-sm text-neutral-700">
+      <div className="flex items-center justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">Monthly content target</p><p className="mt-1 text-2xl font-semibold tabular-nums">{monthlyPieces} / 20</p><p className="text-xs text-neutral-500">Unique content pieces scheduled this month. Platform adaptations share one piece ID.</p></div><div className="h-2 w-32 overflow-hidden rounded-full bg-neutral-100"><div className="h-full bg-neutral-900" style={{ width: `${Math.min(100, monthlyPieces / 20 * 100)}%` }} /></div></div>
+    </div>
+    <div className="rounded-2xl border border-neutral-200 bg-white p-5 text-sm text-neutral-700">
       <strong>Founder-approved media only.</strong> Images stay in the private Creative Library until you approve a post. At approval, selected approved images are copied into a separate public delivery bucket so Buffer can fetch them reliably. Unapproved assets are never copied.
     </div>
     {message && <p role="status" className="rounded-xl border border-neutral-200 p-3 text-sm">{message}</p>}
@@ -115,6 +124,15 @@ export default function PublishingDesk() {
     <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <form onSubmit={createPost} className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-5">
         <h2 className="text-lg font-semibold">Prepare a post</h2>
+        <label className="block space-y-1 text-sm">Content piece
+          <select className="w-full rounded-lg border p-2" value={selectedContentPieceId} onChange={(e) => { const id = e.target.value; setSelectedContentPieceId(id); const piece = contentPieces.find((entry) => entry.id === id); setContentTitle(piece?.title ?? ""); }}>
+            <option value="">Create a new content piece</option>
+            {contentPieces.map((piece) => <option key={piece.id} value={piece.id}>Adapt existing: {piece.title}</option>)}
+          </select>
+        </label>
+        <label className="block space-y-1 text-sm">Content title
+          <input required maxLength={120} className="w-full rounded-lg border p-2" value={contentTitle} onChange={(e) => setContentTitle(e.target.value)} placeholder="e.g. Give Them Some Grace" disabled={!!selectedContentPieceId} />
+        </label>
         <label className="block space-y-1 text-sm">Buffer organisation
           <select className="w-full rounded-lg border p-2" value={organizationId} onChange={(e) => { setOrganizationId(e.target.value); setChannelId(""); }}>
             <option value="">Choose organisation</option>
@@ -152,13 +170,13 @@ export default function PublishingDesk() {
         <label className="block space-y-1 text-sm">Schedule date and time
           <input required type="datetime-local" className="w-full rounded-lg border p-2" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} />
         </label>
-        <button disabled={busy || !organizationId || !channelId || !caption.trim() || !scheduledAt} className="rounded-full bg-black px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">{busy ? "Working…" : "Save for Founder approval"}</button>
+        <button disabled={busy || !organizationId || !channelId || !caption.trim() || !contentTitle.trim() || !scheduledAt} className="rounded-full bg-black px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">{busy ? "Working…" : "Save for Founder approval"}</button>
       </form>
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">Publishing queue</h2><button type="button" onClick={() => void syncStatuses()} disabled={syncing || busy} className="rounded-full border border-neutral-300 px-3 py-2 text-xs font-medium disabled:opacity-40">{syncing ? "Checking…" : "Sync Buffer status"}</button></div>
         {items.length === 0 && <p className="rounded-xl border border-dashed p-5 text-sm text-neutral-500">No posts in the queue yet.</p>}
         {items.map((item) => <article key={item.id} className="space-y-3 rounded-2xl border border-neutral-200 bg-white p-4">
-          <div className="flex items-center justify-between gap-3"><span className="text-xs font-semibold uppercase tracking-wider">{item.platform}</span><span className="rounded-full bg-neutral-100 px-3 py-1 text-xs">{item.status.replaceAll("_", " ")}</span></div>
+          <div className="flex items-center justify-between gap-3"><div><span className="text-xs font-semibold uppercase tracking-wider">{item.platform}</span><p className="mt-1 text-sm font-medium">{item.metadata?.content_piece_title || "Untitled content piece"}</p></div><span className="rounded-full bg-neutral-100 px-3 py-1 text-xs">{item.status.replaceAll("_", " ")}</span></div>
           <p className="whitespace-pre-wrap text-sm">{item.caption}</p>
           {!!item.media_preview?.length && <div className="grid grid-cols-3 gap-2">{item.media_preview.map((media) => media.url && <img key={media.id} src={media.url} alt={media.file_name} className="aspect-square w-full rounded-lg object-cover" />)}</div>}
           {item.video_preview && <video src={item.video_preview} controls playsInline className="w-full max-w-xs rounded-lg" />}
