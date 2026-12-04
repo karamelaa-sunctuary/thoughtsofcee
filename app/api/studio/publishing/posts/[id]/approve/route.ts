@@ -59,7 +59,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
   }
 
   const assetIds = Array.isArray(post.metadata?.asset_ids) ? post.metadata.asset_ids.filter((value: unknown): value is string => typeof value === "string") : [];
-  const bufferAssets: Array<{ image: { url: string } }> = [];
+  const bufferAssets: Array<{ image: { url: string } } | { video: { url: string } }> = [];
   const publishedPaths: string[] = [];
   if (assetIds.length) {
     const { data: assets, error: assetError } = await founder.supabase.from("studio_assets")
@@ -95,6 +95,42 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
       }
       bufferAssets.push({ image: { url: publicData.publicUrl } });
     }
+  }
+
+  const videoJobId = typeof post.metadata?.video_job_id === "string" ? post.metadata.video_job_id : "";
+  if (videoJobId) {
+    const { data: job, error: jobError } = await founder.supabase.from("studio_production_jobs")
+      .select("id,manifest").eq("id", videoJobId).eq("user_id", founder.userId)
+      .eq("manifest->founder_review->>status", "approved_private")
+      .eq("manifest->video->>status", "rendered_private").maybeSingle();
+    const mimeType = typeof job?.manifest?.video?.mime_type === "string" ? job.manifest.video.mime_type : "";
+    const sizeBytes = Number(job?.manifest?.video?.size_bytes || job?.manifest?.video?.bytes || 0);
+    const storagePath = typeof job?.manifest?.video?.storage_path === "string" ? job.manifest.video.storage_path : "";
+    const extension = mimeType === "video/webm" ? "webm" : mimeType === "video/mp4" ? "mp4" : "";
+    if (jobError || !job || !storagePath || !extension || sizeBytes > 50 * 1024 * 1024) {
+      for (const path of publishedPaths) await founder.supabase.storage.from("studio-social-publishing").remove([path]);
+      return NextResponse.json({ error: "The selected production video is no longer Founder-approved or available." }, { status: 409 });
+    }
+    const { data: file, error: downloadError } = await founder.supabase.storage.from("studio-production").download(storagePath);
+    if (downloadError || !file) {
+      for (const path of publishedPaths) await founder.supabase.storage.from("studio-social-publishing").remove([path]);
+      return NextResponse.json({ error: "The approved private video could not be read." }, { status: 503 });
+    }
+    const publicPath = `${founder.userId}/${id}/${randomUUID()}.${extension}`;
+    const { error: uploadError } = await founder.supabase.storage.from("studio-social-publishing").upload(publicPath, file, {
+      contentType: mimeType, cacheControl: "31536000", upsert: false,
+    });
+    if (uploadError) {
+      for (const path of publishedPaths) await founder.supabase.storage.from("studio-social-publishing").remove([path]);
+      return NextResponse.json({ error: "The approved video could not be prepared for Buffer. Nothing was scheduled." }, { status: 503 });
+    }
+    publishedPaths.push(publicPath);
+    const { data: publicData } = founder.supabase.storage.from("studio-social-publishing").getPublicUrl(publicPath);
+    if (!publicData.publicUrl.startsWith("https://")) {
+      for (const path of publishedPaths) await founder.supabase.storage.from("studio-social-publishing").remove([path]);
+      return NextResponse.json({ error: "A public video URL could not be created. Nothing was scheduled." }, { status: 503 });
+    }
+    bufferAssets.push({ video: { url: publicData.publicUrl } });
   }
 
   const now = new Date().toISOString();
