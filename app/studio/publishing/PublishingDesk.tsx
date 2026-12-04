@@ -1,0 +1,125 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+type Channel = { id: string; name: string; platform: string; type?: string | null };
+type Org = { organization: { id: string; name: string }; channels: Channel[] };
+type QueueItem = { id: string; platform: string; caption: string; scheduled_at: string; status: string; metadata?: Record<string, any> };
+
+export default function PublishingDesk() {
+  const [organizations, setOrganizations] = useState<Org[]>([]);
+  const [items, setItems] = useState<QueueItem[]>([]);
+  const [organizationId, setOrganizationId] = useState("");
+  const [channelId, setChannelId] = useState("");
+  const [platform, setPlatform] = useState("instagram");
+  const [caption, setCaption] = useState("");
+  const [scheduledAt, setScheduledAt] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  const load = useCallback(async () => {
+    const [channelsResponse, postsResponse] = await Promise.all([
+      fetch("/api/studio/publishing/buffer/channels", { cache: "no-store" }),
+      fetch("/api/studio/publishing/posts", { cache: "no-store" }),
+    ]);
+    const channels = await channelsResponse.json();
+    const posts = await postsResponse.json();
+    if (channels.ok) {
+      setOrganizations(channels.organizations ?? []);
+      const firstOrg = channels.organizations?.[0];
+      if (firstOrg) {
+        setOrganizationId(firstOrg.organization.id);
+        const first = firstOrg.channels?.[0];
+        if (first) { setChannelId(first.id); setPlatform(first.platform.toLowerCase()); }
+      }
+    } else setMessage(channels.error ?? "Could not read Buffer channels.");
+    if (postsResponse.ok) setItems(posts.items ?? []);
+    else setMessage(posts.error ?? "Could not load publishing queue.");
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const channels = organizations.find((org) => org.organization.id === organizationId)?.channels ?? [];
+  const filtered = channels.filter((channel) => channel.platform.toLowerCase() === platform);
+
+  async function createPost(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true); setMessage("");
+    try {
+      const response = await fetch("/api/studio/publishing/posts", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ organizationId, channelId, platform, caption, scheduledAt, media: [] }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? "Could not save post.");
+      setCaption(""); setMessage("Saved privately. It is awaiting your final approval and has not been sent to Buffer.");
+      await load();
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not save post."); }
+    finally { setBusy(false); }
+  }
+
+  async function approve(id: string) {
+    if (!window.confirm("Approve this exact caption and schedule it in Buffer? Buffer may publish automatically at the scheduled time.")) return;
+    setBusy(true); setMessage("");
+    try {
+      const response = await fetch(`/api/studio/publishing/posts/${id}/approve`, { method: "POST" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? "Could not schedule post.");
+      setMessage("Founder approval recorded. Buffer accepted the scheduled post; it has not published yet.");
+      await load();
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not schedule post."); }
+    finally { setBusy(false); }
+  }
+
+  return <main className="mx-auto w-full max-w-6xl space-y-6 p-5 md:p-8">
+    <header className="space-y-2">
+      <p className="text-xs font-semibold uppercase tracking-[.2em] text-neutral-500">Founder Desk · Publishing</p>
+      <h1 className="text-3xl font-semibold tracking-tight">Publishing Desk</h1>
+      <p className="max-w-2xl text-sm text-neutral-600">Prepare platform-specific posts, review the exact caption and schedule, then approve. Nothing is sent to Buffer until you approve it.</p>
+    </header>
+    <div className="rounded-2xl border border-neutral-200 bg-white p-5 text-sm text-neutral-700">
+      <strong>Free-plan workflow:</strong> Buffer currently allows 10 scheduled posts per channel at a time. We can use a rolling queue for the 20-piece monthly calendar.
+    </div>
+    {message && <p role="status" className="rounded-xl border border-neutral-200 p-3 text-sm">{message}</p>}
+    <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <form onSubmit={createPost} className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-5">
+        <h2 className="text-lg font-semibold">Prepare a post</h2>
+        <label className="block space-y-1 text-sm">Buffer organisation
+          <select className="w-full rounded-lg border p-2" value={organizationId} onChange={(e) => { setOrganizationId(e.target.value); setChannelId(""); }}>
+            <option value="">Choose organisation</option>
+            {organizations.map((org) => <option key={org.organization.id} value={org.organization.id}>{org.organization.name}</option>)}
+          </select>
+        </label>
+        <label className="block space-y-1 text-sm">Platform
+          <select className="w-full rounded-lg border p-2" value={platform} onChange={(e) => { setPlatform(e.target.value); setChannelId(""); }}>
+            <option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="tiktok">TikTok</option>
+          </select>
+        </label>
+        <label className="block space-y-1 text-sm">Connected channel
+          <select className="w-full rounded-lg border p-2" required value={channelId} onChange={(e) => setChannelId(e.target.value)}>
+            <option value="">Choose channel</option>
+            {filtered.map((channel) => <option key={channel.id} value={channel.id}>{channel.name}</option>)}
+          </select>
+        </label>
+        <label className="block space-y-1 text-sm">Caption
+          <textarea required maxLength={5000} rows={7} className="w-full rounded-lg border p-3" value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Write the platform-specific caption…" />
+        </label>
+        <label className="block space-y-1 text-sm">Schedule date and time
+          <input required type="datetime-local" className="w-full rounded-lg border p-2" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} />
+        </label>
+        <button disabled={busy || !organizationId || !channelId || !caption.trim() || !scheduledAt} className="rounded-full bg-black px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">{busy ? "Working…" : "Save for Founder approval"}</button>
+      </form>
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Publishing queue</h2>
+        {items.length === 0 && <p className="rounded-xl border border-dashed p-5 text-sm text-neutral-500">No posts in the queue yet.</p>}
+        {items.map((item) => <article key={item.id} className="space-y-3 rounded-2xl border border-neutral-200 bg-white p-4">
+          <div className="flex items-center justify-between gap-3"><span className="text-xs font-semibold uppercase tracking-wider">{item.platform}</span><span className="rounded-full bg-neutral-100 px-3 py-1 text-xs">{item.status.replaceAll("_", " ")}</span></div>
+          <p className="whitespace-pre-wrap text-sm">{item.caption}</p>
+          <p className="text-xs text-neutral-500">{new Date(item.scheduled_at).toLocaleString()}</p>
+          {item.status === "pending_approval" && <button disabled={busy} onClick={() => void approve(item.id)} className="rounded-full bg-black px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Approve & schedule</button>}
+          {item.status === "scheduled" && <p className="text-xs text-emerald-700">Scheduled in Buffer. Check Buffer for delivery status.</p>}
+        </article>)}
+      </section>
+    </section>
+  </main>;
+}
