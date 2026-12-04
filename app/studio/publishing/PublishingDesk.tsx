@@ -16,6 +16,7 @@ export default function PublishingDesk() {
   const [scheduledAt, setScheduledAt] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [syncing, setSyncing] = useState(false);
 
   const load = useCallback(async () => {
     const [channelsResponse, postsResponse] = await Promise.all([
@@ -58,6 +59,18 @@ export default function PublishingDesk() {
     finally { setBusy(false); }
   }
 
+  async function syncStatuses() {
+    setSyncing(true); setMessage("");
+    try {
+      const response = await fetch("/api/studio/publishing/sync", { method: "POST" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? "Could not sync Buffer statuses.");
+      setMessage(`Buffer status check complete. ${result.updated} local records updated.`);
+      await load();
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not sync Buffer statuses."); }
+    finally { setSyncing(false); }
+  }
+
   async function approve(id: string) {
     if (!window.confirm("Approve this exact caption and schedule it in Buffer? Buffer may publish automatically at the scheduled time.")) return;
     setBusy(true); setMessage("");
@@ -75,10 +88,10 @@ export default function PublishingDesk() {
     <header className="space-y-2">
       <p className="text-xs font-semibold uppercase tracking-[.2em] text-neutral-500">Founder Desk · Publishing</p>
       <h1 className="text-3xl font-semibold tracking-tight">Publishing Desk</h1>
-      <p className="max-w-2xl text-sm text-neutral-600">Prepare platform-specific posts, review the exact caption and schedule, then approve. Nothing is sent to Buffer until you approve it.</p>
+      <p className="max-w-2xl text-sm text-neutral-600">Prepare text posts for each connected platform, review the exact caption and schedule, then approve. Nothing is sent to Buffer until you approve it.</p>
     </header>
     <div className="rounded-2xl border border-neutral-200 bg-white p-5 text-sm text-neutral-700">
-      <strong>Free-plan workflow:</strong> Buffer currently allows 10 scheduled posts per channel at a time. We can use a rolling queue for the 20-piece monthly calendar.
+      <strong>Media is intentionally held back for now.</strong> The Creative Library is private. Buffer requires a stable, publicly reachable media URL for every scheduled image or video. This first safe pass supports text posts only; we will connect approved media after a permanent hosting path is configured.
     </div>
     {message && <p role="status" className="rounded-xl border border-neutral-200 p-3 text-sm">{message}</p>}
     <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -110,14 +123,14 @@ export default function PublishingDesk() {
         <button disabled={busy || !organizationId || !channelId || !caption.trim() || !scheduledAt} className="rounded-full bg-black px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">{busy ? "Working…" : "Save for Founder approval"}</button>
       </form>
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Publishing queue</h2>
+        <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">Publishing queue</h2><button type="button" onClick={() => void syncStatuses()} disabled={syncing || busy} className="rounded-full border border-neutral-300 px-3 py-2 text-xs font-medium disabled:opacity-40">{syncing ? "Checking…" : "Sync Buffer status"}</button></div>
         {items.length === 0 && <p className="rounded-xl border border-dashed p-5 text-sm text-neutral-500">No posts in the queue yet.</p>}
         {items.map((item) => <article key={item.id} className="space-y-3 rounded-2xl border border-neutral-200 bg-white p-4">
           <div className="flex items-center justify-between gap-3"><span className="text-xs font-semibold uppercase tracking-wider">{item.platform}</span><span className="rounded-full bg-neutral-100 px-3 py-1 text-xs">{item.status.replaceAll("_", " ")}</span></div>
           <p className="whitespace-pre-wrap text-sm">{item.caption}</p>
           <p className="text-xs text-neutral-500">{new Date(item.scheduled_at).toLocaleString()}</p>
           {item.status === "pending_approval" && <button disabled={busy} onClick={() => void approve(item.id)} className="rounded-full bg-black px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Approve & schedule</button>}
-          {item.status === "scheduled" && <p className="text-xs text-emerald-700">Scheduled in Buffer. Check Buffer for delivery status.</p>}
+          {item.status === "scheduled" && <p className="text-xs text-emerald-700">Scheduled in Buffer. {item.metadata?.scheduling_type === "notification" ? "A reminder will be sent; manual publishing is still required." : "Automatic publishing is scheduled."}</p>}
         </article>)}
       </section>
     </section>
