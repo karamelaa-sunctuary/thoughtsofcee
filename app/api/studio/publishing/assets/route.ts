@@ -16,5 +16,18 @@ export async function GET() {
     const { data: signed } = await founder.supabase.storage.from("studio-assets").createSignedUrl(asset.storage_path, 3600);
     return { id: asset.id, file_name: asset.file_name, mime_type: asset.mime_type, size_bytes: asset.size_bytes, asset_type: asset.asset_type, character_name: asset.character_name, campaign: asset.campaign, signed_url: signed?.signedUrl ?? null };
   }));
-  return NextResponse.json({ assets });
+  const { data: jobs } = await founder.supabase.from("studio_production_jobs")
+    .select("id,manifest,updated_at")
+    .eq("user_id", founder.userId)
+    .eq("manifest->founder_review->>status", "approved_private")
+    .eq("manifest->video->>status", "rendered_private")
+    .order("updated_at", { ascending: false }).limit(20);
+  const videos = await Promise.all((jobs ?? []).map(async (job) => {
+    const path = typeof job.manifest?.video?.storage_path === "string" ? job.manifest.video.storage_path : "";
+    const mimeType = typeof job.manifest?.video?.mime_type === "string" ? job.manifest.video.mime_type : "";
+    if (!path || !["video/webm", "video/mp4"].includes(mimeType)) return null;
+    const { data: signed } = await founder.supabase.storage.from("studio-production").createSignedUrl(path, 3600);
+    return { id: job.id, title: String(job.manifest?.title || job.manifest?.video?.title || "Approved production video"), mime_type: mimeType, size_bytes: Number(job.manifest?.video?.size_bytes || job.manifest?.video?.bytes || 0), signed_url: signed?.signedUrl ?? null };
+  }));
+  return NextResponse.json({ assets, videos: videos.filter(Boolean) });
 }
