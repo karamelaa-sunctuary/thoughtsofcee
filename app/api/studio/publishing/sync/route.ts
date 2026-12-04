@@ -54,7 +54,9 @@ export async function POST() {
         if (remote.status === "error") {
           nextStatus = "failed";
           errorMessage = "Buffer reports that this post could not be delivered.";
-        } else if (remote.status === "sent" && (remote.notificationStatus === "markedAsPublished" || !remote.notificationStatus)) {
+        } else if (remote.status === "sent" && (local.metadata?.scheduling_type === "notification"
+          ? remote.notificationStatus === "markedAsPublished"
+          : true)) {
           nextStatus = "published";
           publishedAt = new Date().toISOString();
         } else if (remote.status === "scheduled" || remote.status === "sent") {
