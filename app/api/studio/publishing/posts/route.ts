@@ -15,7 +15,18 @@ export async function GET() {
     .eq("user_id", founder.userId)
     .order("created_at", { ascending: false }).limit(100);
   if (error) return NextResponse.json({ error: "Publishing queue could not be loaded." }, { status: 503 });
-  return NextResponse.json({ items: data ?? [], publishingEnabled: false });
+  const items = await Promise.all((data ?? []).map(async (post) => {
+    const assetIds = Array.isArray(post.metadata?.asset_ids) ? post.metadata.asset_ids.filter((value: unknown): value is string => typeof value === "string") : [];
+    if (!assetIds.length) return { ...post, media_preview: [] };
+    const { data: assets } = await founder.supabase.from("studio_assets")
+      .select("id,storage_path,file_name,character_name").eq("user_id", founder.userId).in("id", assetIds);
+    const previews = await Promise.all((assets ?? []).map(async (asset) => {
+      const { data: signed } = await founder.supabase.storage.from("studio-assets").createSignedUrl(asset.storage_path, 3600);
+      return { id: asset.id, file_name: asset.character_name || asset.file_name, url: signed?.signedUrl ?? null };
+    }));
+    return { ...post, media_preview: previews };
+  }));
+  return NextResponse.json({ items, publishingEnabled: false });
 }
 
 export async function POST(request: Request) {
@@ -80,8 +91,8 @@ export async function POST(request: Request) {
     metadata: {
       provider: "buffer", buffer_channel_id: channelId, buffer_organization_id: organizationId,
       founder_approval_required: true, publishing_state: "awaiting_founder_approval",
-      created_from: "founder_studio", content_type: "text",
-      buffer_channel_name: channel.name, buffer_channel_type: channel.type ?? null,
+      created_from: "founder_studio", content_type: approvedAssets.length ? "image" : "text",
+      buffer_channel_name: channelName, buffer_channel_type: channelType,
       scheduling_type: schedulingType, asset_ids: approvedAssets.map((asset) => asset.id),
     },
     created_at: now, updated_at: now,
