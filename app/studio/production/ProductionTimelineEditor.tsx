@@ -315,14 +315,17 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
       const musicBuffer = musicBufferBytes ? await audioContext.decodeAudioData(musicBufferBytes) : null;
 
       let karCursor = 0, miniCursor = 0, timeline = 0;
+      const hasMiniVoiceTrack = Boolean(review.mini_kar_audio_url && review.mini_kar_voice?.status === "rendered_private");
       const clipsBySlide = new Map<number, { clip: Clip | null; speaker: "kar" | "mini" | "none" }>();
       for (const slide of review.slides) {
         const isMini = /^Mini\s+Kar\s*:/i.test(slide.dialogue);
         const isKar = /^Kar\s*:/i.test(slide.dialogue);
-        if (slide.dialogue.trim() && !isMini && !isKar) {
-          throw new Error("Scene " + slide.slide_number + " must be labelled Kar: or Mini Kar: before rendering. The editor only uses our two character voices; it will not substitute a narrator or another voice.");
+        const hasDialogue = Boolean(slide.dialogue.trim());
+        if (hasDialogue && !isMini && !isKar && hasMiniVoiceTrack) {
+          throw new Error("Scene " + slide.slide_number + " must be labelled Kar: or Mini Kar: because this production has both character voice tracks.");
         }
-        const speaker: "kar" | "mini" | "none" = isMini ? "mini" : isKar ? "kar" : "none";
+        // A single-track production has one unambiguous speaker: Kar. Do not alter the approved dialogue text.
+        const speaker: "kar" | "mini" | "none" = isMini ? "mini" : isKar || (hasDialogue && !hasMiniVoiceTrack) ? "kar" : "none";
         const words = speaker === "mini" ? review.mini_kar_words : review.words;
         const clip = speaker === "none" ? null : findClip(slide.dialogue, words || [], speaker === "mini" ? miniCursor : karCursor);
         if (clip && speaker === "mini") miniCursor += clip.words.length;
@@ -525,7 +528,8 @@ export default function ProductionTimelineEditor({ review }: { review: Review })
 
   if (!review.slides.length) return <p className="rounded-xl border p-5 text-sm">No scenes are available in this production.</p>;
   const selectedAssetId = selectedEdit?.asset_id || "";
-  const speaker = /^Mini\s+Kar\s*:/i.test(selectedSlide?.dialogue || "") ? "Mini Kar" : /^Kar\s*:/i.test(selectedSlide?.dialogue || "") ? "Kar" : selectedSlide?.dialogue.trim() ? "Needs voice label" : "No dialogue";
+  const hasMiniVoiceTrack = Boolean(review.mini_kar_audio_url && review.mini_kar_voice?.status === "rendered_private");
+  const speaker = /^Mini\s+Kar\s*:/i.test(selectedSlide?.dialogue || "") ? "Mini Kar" : /^Kar\s*:/i.test(selectedSlide?.dialogue || "") || (Boolean(selectedSlide?.dialogue.trim()) && review.voice_status === "rendered_private" && !hasMiniVoiceTrack) ? "Kar" : selectedSlide?.dialogue.trim() ? "Needs voice label" : "No dialogue";
   const imageUrl = imageFor(selected);
 
   return <main className="space-y-5">
