@@ -102,7 +102,10 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
     .update({ status: "approved", reviewed_at: now })
     .eq("id", approval.id).eq("user_id", founder.userId).eq("status", "pending")
     .select("id").maybeSingle();
-  if (approvalUpdateError || !updatedApproval) return NextResponse.json({ error: "Approval was already processed or could not be recorded." }, { status: 409 });
+  if (approvalUpdateError || !updatedApproval) {
+    for (const path of publishedPaths) await founder.supabase.storage.from("studio-social-publishing").remove([path]);
+    return NextResponse.json({ error: "Approval was already processed or could not be recorded." }, { status: 409 });
+  }
 
   const query = `mutation FounderApprovedSchedule($input: CreatePostInput!) {
     createPost(input: $input) {
