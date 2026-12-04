@@ -5,13 +5,16 @@ import StudioSupabaseSignIn from "../assets/StudioSupabaseSignIn";
 
 type Channel = { id: string; name: string; platform: string; type?: string | null };
 type Org = { organization: { id: string; name: string }; channels: Channel[] };
-type QueueItem = { id: string; platform: string; caption: string; scheduled_at: string; status: string; metadata?: Record<string, any>; media_preview?: Array<{ id: string; file_name: string; url: string | null }> };
+type QueueItem = { id: string; platform: string; caption: string; scheduled_at: string; status: string; metadata?: Record<string, any>; media_preview?: Array<{ id: string; file_name: string; url: string | null }>; video_preview?: string | null };
 type ApprovedAsset = { id: string; file_name: string; mime_type: string; size_bytes: number; asset_type: string; character_name?: string | null; campaign?: string | null; signed_url: string | null };
+type ApprovedVideo = { id: string; title: string; mime_type: string; size_bytes: number; signed_url: string | null };
 
 export default function PublishingDesk() {
   const [organizations, setOrganizations] = useState<Org[]>([]);
   const [items, setItems] = useState<QueueItem[]>([]);
   const [assets, setAssets] = useState<ApprovedAsset[]>([]);
+  const [videos, setVideos] = useState<ApprovedVideo[]>([]);
+  const [selectedVideoJobId, setSelectedVideoJobId] = useState("");
   const [selectedAssetIds, setSelectedAssetIds] = useState<string[]>([]);
   const [organizationId, setOrganizationId] = useState("");
   const [channelId, setChannelId] = useState("");
@@ -45,7 +48,7 @@ export default function PublishingDesk() {
     } else setMessage(channels.error ?? "Could not read Buffer channels.");
     if (postsResponse.ok) setItems(posts.items ?? []);
     else setMessage(posts.error ?? "Could not load publishing queue.");
-    if (assetsResponse.ok) setAssets(approvedAssets.assets ?? []);
+    if (assetsResponse.ok) { setAssets(approvedAssets.assets ?? []); setVideos(approvedAssets.videos ?? []); }
   }, []);
 
   useEffect(() => { void load(); }, [load]);
@@ -59,11 +62,11 @@ export default function PublishingDesk() {
     try {
       const response = await fetch("/api/studio/publishing/posts", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ organizationId, channelId, platform, caption, scheduledAt, assetIds: selectedAssetIds }),
+        body: JSON.stringify({ organizationId, channelId, platform, caption, scheduledAt, assetIds: selectedAssetIds, videoJobId: selectedVideoJobId || undefined }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Could not save post.");
-      setCaption(""); setSelectedAssetIds([]); setMessage("Saved privately. It is awaiting your final approval and has not been sent to Buffer.");
+      setCaption(""); setSelectedAssetIds([]); setSelectedVideoJobId(""); setMessage("Saved privately. It is awaiting your final approval and has not been sent to Buffer.");
       await load();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not save post."); }
     finally { setBusy(false); }
@@ -102,7 +105,7 @@ export default function PublishingDesk() {
     <header className="space-y-2">
       <p className="text-xs font-semibold uppercase tracking-[.2em] text-neutral-500">Founder Desk · Publishing</p>
       <h1 className="text-3xl font-semibold tracking-tight">Publishing Desk</h1>
-      <p className="max-w-2xl text-sm text-neutral-600">Prepare platform-specific posts using approved Creative Library images, review the exact caption, media and schedule, then approve. Nothing is sent to Buffer until you approve it.</p>
+      <p className="max-w-2xl text-sm text-neutral-600">Prepare platform-specific posts using approved Creative Library images or final Founder-approved production videos, review the exact caption, media and schedule, then approve. Nothing is sent to Buffer until you approve it.</p>
     </header>
     <div className="rounded-2xl border border-neutral-200 bg-white p-5 text-sm text-neutral-700">
       <strong>Founder-approved media only.</strong> Images stay in the private Creative Library until you approve a post. At approval, selected approved images are copied into a separate public delivery bucket so Buffer can fetch them reliably. Unapproved assets are never copied.
@@ -131,9 +134,16 @@ export default function PublishingDesk() {
         </label>
         <fieldset className="space-y-2"><legend className="text-sm font-medium">Approved Creative Library images (optional, up to 10)</legend>
           {assets.length === 0 ? <p className="text-xs text-neutral-500">No approved images available. Approve artwork in the Creative Library first.</p> : <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{assets.map((asset) => <label key={asset.id} className={`cursor-pointer rounded-lg border p-2 text-xs ${selectedAssetIds.includes(asset.id) ? "border-black bg-neutral-100" : "border-neutral-200"}`}>
-            <input type="checkbox" checked={selectedAssetIds.includes(asset.id)} disabled={!selectedAssetIds.includes(asset.id) && selectedAssetIds.length >= 10} onChange={(event) => setSelectedAssetIds((current) => event.target.checked ? [...current, asset.id] : current.filter((id) => id !== asset.id))} />
+            <input type="checkbox" checked={selectedAssetIds.includes(asset.id)} disabled={!selectedAssetIds.includes(asset.id) && selectedAssetIds.length >= 10} onChange={(event) => { setSelectedVideoJobId(""); setSelectedAssetIds((current) => event.target.checked ? [...current, asset.id] : current.filter((id) => id !== asset.id)); }} />
             {asset.signed_url && <img src={asset.signed_url} alt={asset.character_name || asset.file_name} className="mt-2 aspect-square w-full rounded object-cover" />}
             <span className="mt-1 block truncate">{asset.character_name || asset.file_name}</span>
+          </label>)}</div>}
+        </fieldset>
+        <fieldset className="space-y-2"><legend className="text-sm font-medium">Final Founder-approved production video (optional)</legend>
+          {videos.length === 0 ? <p className="text-xs text-neutral-500">No final-approved videos available. A video must first be approved in Production Room.</p> : <div className="space-y-2">{videos.map((video) => <label key={video.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border p-2 text-xs ${selectedVideoJobId === video.id ? "border-black bg-neutral-100" : "border-neutral-200"}`}>
+            <input type="radio" name="production-video" checked={selectedVideoJobId === video.id} onChange={() => { setSelectedVideoJobId(video.id); setSelectedAssetIds([]); }} />
+            <span className="min-w-0 flex-1"><span className="block truncate font-medium">{video.title}</span><span className="text-neutral-500">{video.mime_type} · {(video.size_bytes / 1024 / 1024).toFixed(1)} MB</span></span>
+            {video.signed_url && <video src={video.signed_url} className="h-14 w-14 rounded object-cover" muted playsInline />}
           </label>)}</div>}
         </fieldset>
         <label className="block space-y-1 text-sm">Caption
@@ -151,6 +161,7 @@ export default function PublishingDesk() {
           <div className="flex items-center justify-between gap-3"><span className="text-xs font-semibold uppercase tracking-wider">{item.platform}</span><span className="rounded-full bg-neutral-100 px-3 py-1 text-xs">{item.status.replaceAll("_", " ")}</span></div>
           <p className="whitespace-pre-wrap text-sm">{item.caption}</p>
           {!!item.media_preview?.length && <div className="grid grid-cols-3 gap-2">{item.media_preview.map((media) => media.url && <img key={media.id} src={media.url} alt={media.file_name} className="aspect-square w-full rounded-lg object-cover" />)}</div>}
+          {item.video_preview && <video src={item.video_preview} controls playsInline className="w-full max-w-xs rounded-lg" />}
           <p className="text-xs text-neutral-500">{new Date(item.scheduled_at).toLocaleString()}</p>
           {item.status === "pending_approval" && <button disabled={busy} onClick={() => void approve(item.id)} className="rounded-full bg-black px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Approve & schedule</button>}
           {item.status === "scheduled" && <p className="text-xs text-emerald-700">Scheduled in Buffer. {item.metadata?.scheduling_type === "notification" ? "A reminder will be sent; manual publishing is still required." : "Automatic publishing is scheduled."}</p>}
