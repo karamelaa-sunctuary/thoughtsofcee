@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import StudioSupabaseSignIn from "../assets/StudioSupabaseSignIn";
 
 type Channel = { id: string; name: string; platform: string; type?: string | null };
 type Org = { organization: { id: string; name: string }; channels: Channel[] };
@@ -17,6 +18,7 @@ export default function PublishingDesk() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [syncing, setSyncing] = useState(false);
+  const [needsAuth, setNeedsAuth] = useState(false);
 
   const load = useCallback(async () => {
     const [channelsResponse, postsResponse] = await Promise.all([
@@ -25,7 +27,9 @@ export default function PublishingDesk() {
     ]);
     const channels = await channelsResponse.json();
     const posts = await postsResponse.json();
+    if (channelsResponse.status === 401 || postsResponse.status === 401) setNeedsAuth(true);
     if (channels.ok) {
+      setNeedsAuth(false);
       setOrganizations(channels.organizations ?? []);
       const firstOrg = channels.organizations?.[0];
       if (firstOrg) {
@@ -49,7 +53,7 @@ export default function PublishingDesk() {
     try {
       const response = await fetch("/api/studio/publishing/posts", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ organizationId, channelId, platform, caption, scheduledAt, media: [] }),
+        body: JSON.stringify({ organizationId, channelId, platform, caption, scheduledAt }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Could not save post.");
@@ -72,13 +76,17 @@ export default function PublishingDesk() {
   }
 
   async function approve(id: string) {
-    if (!window.confirm("Approve this exact caption and schedule it in Buffer? Buffer may publish automatically at the scheduled time.")) return;
+    const item = items.find((entry) => entry.id === id);
+    const reminder = item?.metadata?.scheduling_type === "notification";
+    if (!window.confirm(reminder
+      ? "Approve this exact caption and schedule a Buffer reminder? A person must publish manually from the Buffer mobile notification."
+      : "Approve this exact caption and schedule it in Buffer for automatic publishing at the selected time?")) return;
     setBusy(true); setMessage("");
     try {
       const response = await fetch(`/api/studio/publishing/posts/${id}/approve`, { method: "POST" });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Could not schedule post.");
-      setMessage("Founder approval recorded. Buffer accepted the scheduled post; it has not published yet.");
+      setMessage(result.message ?? "Founder approval recorded. Buffer accepted the scheduled post; it has not published yet.");
       await load();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not schedule post."); }
     finally { setBusy(false); }
@@ -94,6 +102,7 @@ export default function PublishingDesk() {
       <strong>Media is intentionally held back for now.</strong> The Creative Library is private. Buffer requires a stable, publicly reachable media URL for every scheduled image or video. This first safe pass supports text posts only; we will connect approved media after a permanent hosting path is configured.
     </div>
     {message && <p role="status" className="rounded-xl border border-neutral-200 p-3 text-sm">{message}</p>}
+    {needsAuth && <StudioSupabaseSignIn onSignedIn={() => { setNeedsAuth(false); setMessage("Founder account verified. Loading your publishing queue."); void load(); }} />}
     <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <form onSubmit={createPost} className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-5">
         <h2 className="text-lg font-semibold">Prepare a post</h2>
@@ -131,6 +140,7 @@ export default function PublishingDesk() {
           <p className="text-xs text-neutral-500">{new Date(item.scheduled_at).toLocaleString()}</p>
           {item.status === "pending_approval" && <button disabled={busy} onClick={() => void approve(item.id)} className="rounded-full bg-black px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Approve & schedule</button>}
           {item.status === "scheduled" && <p className="text-xs text-emerald-700">Scheduled in Buffer. {item.metadata?.scheduling_type === "notification" ? "A reminder will be sent; manual publishing is still required." : "Automatic publishing is scheduled."}</p>}
+          {item.metadata?.buffer_external_link && <a className="text-xs underline" href={item.metadata.buffer_external_link} target="_blank" rel="noreferrer">Open published post</a>}
         </article>)}
       </section>
     </section>
