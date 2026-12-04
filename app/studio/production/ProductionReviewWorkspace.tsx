@@ -7,7 +7,7 @@ import StudioBrand from "../StudioBrand";
 
 type Slide = { slide_number: number; dialogue: string; on_image_text: string; artwork_url: string | null; artwork_name: string; artwork_asset_id?: string | null };
 type Word = { text: string; start: number; end: number };
-type Review = { ok: boolean; error?: string; job_id: string; task_id: string; title: string; slides: Slide[]; aspect_ratio: string; audio_url: string | null; words: Word[]; mini_kar_audio_url: string | null; mini_kar_words: Word[]; mini_kar_voice?: { name?: string; status?: string } | null; video_url: string | null; video_download_url: string | null; video_mime_type?: string; video_status: string; founder_review_status: string; founder_review_note: string; published: boolean; editor_state?: any; video_versions?: any[] };
+type Review = { ok: boolean; error?: string; job_id: string; task_id: string; title: string; slides: Slide[]; aspect_ratio: string; audio_url: string | null; voice_status: string; words: Word[]; mini_kar_audio_url: string | null; mini_kar_words: Word[]; mini_kar_voice?: { name?: string; status?: string } | null; video_url: string | null; video_download_url: string | null; video_mime_type?: string; video_status: string; founder_review_status: string; founder_review_note: string; published: boolean; editor_state?: any; video_versions?: any[] };
 type JobOption = { id: string; title: string; created_at: string; video_status: string; review_status: string; kar_voice_status: string; mini_voice_status: string; has_mini_dialogue: boolean };
 type Tab = "overview" | "storyboard" | "sound" | "video";
 
