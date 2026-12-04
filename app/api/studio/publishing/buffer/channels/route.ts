@@ -11,6 +11,9 @@ type BufferChannel = {
   service: string;
   type?: string | null;
   hasActiveMemberDevice?: boolean | null;
+  isDisconnected?: boolean;
+  isLocked?: boolean;
+  isQueuePaused?: boolean;
   metadata?: { defaultToReminders?: boolean | null } | null;
 };
 
@@ -23,38 +26,52 @@ export async function GET() {
 
   try {
     const account = await bufferGraphQL<{ account?: { organizations?: Array<{ id: string; name: string }> } }>(
-      `query FounderStudioBufferOrganizations { account { organizations { id name } } }`,
+      "query FounderStudioBufferOrganizations { account { organizations { id name } } }",
     );
     const organizations = account.account?.organizations ?? [];
     const results = await Promise.all(organizations.map(async (organization) => {
-      const data = await bufferGraphQL<{ channels?: BufferChannel[] }>(
-        `query FounderStudioBufferChannels {
-          channels(input: { organizationId: ${JSON.stringify(organization.id)} }) {
-            id name service type hasActiveMemberDevice
-            metadata {
-              ... on InstagramMetadata { defaultToReminders }
-              ... on TiktokMetadata { defaultToReminders }
-              ... on YoutubeMetadata { defaultToReminders }
-            }
-          }
-        }`,
-      );
+      const query =
+        "query FounderStudioBufferChannels { channels(input: { organizationId: " +
+        JSON.stringify(organization.id) +
+        " }) { id name service type hasActiveMemberDevice isDisconnected isLocked isQueuePaused " +
+        "metadata { ... on InstagramMetadata { defaultToReminders } ... on TiktokMetadata { defaultToReminders } ... on YoutubeMetadata { defaultToReminders } } } }";
+      const data = await bufferGraphQL<{ channels?: BufferChannel[] }>(query);
       return {
         organization: { id: organization.id, name: organization.name },
         channels: (data.channels ?? []).map((channel) => ({
-          id: channel.id, name: channel.name, platform: channel.service,
+          id: channel.id,
+          name: channel.name,
+          platform: channel.service,
           type: channel.type ?? null,
           hasActiveMemberDevice: channel.hasActiveMemberDevice ?? null,
-          defaultToReminders: channel.metadata?.defaultToReminders ?? null,
+          isDisconnected: channel.isDisconnected === true,
+          isLocked: channel.isLocked === true,
+          isQueuePaused: channel.isQueuePaused === true,
+          defaultToReminders: channel.metadata?.defaultToReminders ?? false,
         })),
       };
     }));
+    const channelCount = results.reduce((total, item) => total + item.channels.length, 0);
     return NextResponse.json({
-      ok: true, provider: "buffer", mode: "read_only", organizations: results,
-      publishingEnabled: false,
-      message: "Connected channels retrieved. No posts have been created, scheduled, or published.",
+      ok: true,
+      provider: "buffer",
+      mode: "connected",
+      publishingEnabled: true,
+      verifiedAt: new Date().toISOString(),
+      organizationCount: results.length,
+      channelCount,
+      organizations: results,
+      message: channelCount
+        ? "Buffer API authentication succeeded. Connected channels were retrieved. Posts still require Founder approval before scheduling."
+        : "Buffer API authentication succeeded, but no channels are connected to the available organizations.",
     });
   } catch (error) {
-    return NextResponse.json({ ok: false, provider: "buffer", mode: "read_only", error: safeErrorMessage(error) }, { status: 503 });
+    return NextResponse.json({
+      ok: false,
+      provider: "buffer",
+      mode: "unavailable",
+      publishingEnabled: false,
+      error: safeErrorMessage(error),
+    }, { status: 503 });
   }
 }

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import StudioSupabaseSignIn from "../assets/StudioSupabaseSignIn";
 
-type Channel = { id: string; name: string; platform: string; type?: string | null };
+type Channel = { id: string; name: string; platform: string; type?: string | null; hasActiveMemberDevice?: boolean | null; isDisconnected?: boolean; isLocked?: boolean; isQueuePaused?: boolean; defaultToReminders?: boolean };
 type Org = { organization: { id: string; name: string }; channels: Channel[] };
 type QueueItem = { id: string; platform: string; caption: string; scheduled_at: string; status: string; metadata?: Record<string, any>; media_preview?: Array<{ id: string; file_name: string; url: string | null }>; video_preview?: string | null };
 type ApprovedAsset = { id: string; file_name: string; mime_type: string; size_bytes: number; asset_type: string; character_name?: string | null; campaign?: string | null; signed_url: string | null };
@@ -27,6 +27,8 @@ export default function PublishingDesk() {
   const [message, setMessage] = useState("");
   const [syncing, setSyncing] = useState(false);
   const [needsAuth, setNeedsAuth] = useState(false);
+  const [isAiGeneratedTikTok, setIsAiGeneratedTikTok] = useState(true);
+  const [bufferCheck, setBufferCheck] = useState<{ status: "checking" | "connected" | "attention" | "error"; message: string; channels: Channel[]; organizationCount: number }>({ status: "checking", message: "Checking the Buffer API connection…", channels: [], organizationCount: 0 });
 
   const load = useCallback(async () => {
     const [channelsResponse, postsResponse, assetsResponse] = await Promise.all([
@@ -40,14 +42,33 @@ export default function PublishingDesk() {
     if (channelsResponse.status === 401 || postsResponse.status === 401) setNeedsAuth(true);
     if (channels.ok) {
       setNeedsAuth(false);
-      setOrganizations(channels.organizations ?? []);
-      const firstOrg = channels.organizations?.[0];
-      if (firstOrg) {
-        setOrganizationId(firstOrg.organization.id);
-        const first = firstOrg.channels?.[0];
+      const nextOrganizations: Org[] = channels.organizations ?? [];
+      setOrganizations(nextOrganizations);
+      const allChannels = nextOrganizations.flatMap((org) => org.channels ?? []);
+      const usableChannels = allChannels.filter((channel) => !channel.isDisconnected && !channel.isLocked && !channel.isQueuePaused);
+      const blockedCount = allChannels.filter((channel) => channel.isDisconnected || channel.isLocked || channel.isQueuePaused).length;
+      setBufferCheck({
+        status: allChannels.length === 0 || blockedCount === allChannels.length ? "attention" : "connected",
+        message: allChannels.length === 0
+          ? "Buffer API authentication worked, but no connected channels were returned."
+          : blockedCount === allChannels.length
+            ? "Buffer authenticated, but all returned channels are disconnected, locked or paused."
+            : "Buffer API authentication succeeded. " + usableChannels.length + " channel(s) are ready for Founder-approved scheduling.",
+        channels: allChannels,
+        organizationCount: nextOrganizations.length,
+      });
+      const preferredOrg = nextOrganizations.find((org) => (org.channels ?? []).some((channel) => usableChannels.some((usable) => usable.id === channel.id))) || nextOrganizations[0];
+      if (preferredOrg) {
+        setOrganizationId(preferredOrg.organization.id);
+        const first = preferredOrg.channels?.find((channel) => usableChannels.some((usable) => usable.id === channel.id));
         if (first) { setChannelId(first.id); setPlatform(first.platform.toLowerCase()); }
+        else setChannelId("");
       }
-    } else setMessage(channels.error ?? "Could not read Buffer channels.");
+    } else {
+      const reason = channels.error ?? "Could not read Buffer channels.";
+      setBufferCheck({ status: "error", message: reason, channels: [], organizationCount: 0 });
+      setMessage(reason);
+    }
     if (postsResponse.ok) setItems(posts.items ?? []);
     else setMessage(posts.error ?? "Could not load publishing queue.");
     if (assetsResponse.ok) { setAssets(approvedAssets.assets ?? []); setVideos(approvedAssets.videos ?? []); }
@@ -68,7 +89,7 @@ export default function PublishingDesk() {
     try {
       const response = await fetch("/api/studio/publishing/posts", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ organizationId, channelId, platform, caption, scheduledAt, assetIds: selectedAssetIds, videoJobId: selectedVideoJobId || undefined, contentTitle, contentPieceId: selectedContentPieceId || undefined }),
+        body: JSON.stringify({ organizationId, channelId, platform, caption, scheduledAt, assetIds: selectedAssetIds, videoJobId: selectedVideoJobId || undefined, contentTitle, contentPieceId: selectedContentPieceId || undefined, isAiGeneratedTikTok }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Could not save post.");
@@ -117,6 +138,18 @@ export default function PublishingDesk() {
       <div className="flex items-center justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">Monthly content target</p><p className="mt-1 text-2xl font-semibold tabular-nums">{monthlyPieces} / 20</p><p className="text-xs text-neutral-500">Unique content pieces planned this month. Platform adaptations share one piece ID.</p></div><div className="h-2 w-32 overflow-hidden rounded-full bg-neutral-100"><div className="h-full bg-neutral-900" style={{ width: `${Math.min(100, monthlyPieces / 20 * 100)}%` }} /></div></div>
     </div>
     <div className="rounded-2xl border border-neutral-200 bg-white p-5 text-sm text-neutral-700">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div><p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">Buffer API connection</p><p className="mt-1 font-semibold">{bufferCheck.status === "checking" ? "Checking connection…" : bufferCheck.status === "connected" ? "Authenticated and connected" : bufferCheck.status === "attention" ? "Connected · attention needed" : "Connection unavailable"}</p><p className="mt-1 text-xs text-neutral-500">{bufferCheck.message}</p></div>
+        <button type="button" onClick={() => void load()} disabled={busy || bufferCheck.status === "checking"} className="rounded-full border border-neutral-300 px-3 py-2 text-xs font-medium disabled:opacity-40">Recheck Buffer</button>
+      </div>
+      {bufferCheck.channels.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{bufferCheck.channels.map((channel) => {
+        const blocked = channel.isDisconnected || channel.isLocked || channel.isQueuePaused;
+        const reason = channel.isDisconnected ? "Disconnected" : channel.isLocked ? "Locked" : channel.isQueuePaused ? "Queue paused" : channel.defaultToReminders ? "Reminder publishing" : "Automatic publishing";
+        return <span key={channel.id} className={"rounded-full border px-3 py-1.5 text-[10px] font-medium " + (blocked ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800")}>{channel.platform} · {channel.name} · {reason}</span>;
+      })}</div>}
+      <p className="mt-3 text-[10px] text-neutral-500">This check only reads Buffer organizations and channels. It does not create, schedule or publish a post.</p>
+    </div>
+    <div className="rounded-2xl border border-neutral-200 bg-white p-5 text-sm text-neutral-700">
       <strong>Founder-approved media only.</strong> Images stay in the private Creative Library until you approve a post. At approval, selected approved images are copied into a separate public delivery bucket so Buffer can fetch them reliably. Unapproved assets are never copied.
     </div>
     {message && <p role="status" className="rounded-xl border border-neutral-200 p-3 text-sm">{message}</p>}
@@ -147,7 +180,7 @@ export default function PublishingDesk() {
         <label className="block space-y-1 text-sm">Connected channel
           <select className="w-full rounded-lg border p-2" required value={channelId} onChange={(e) => setChannelId(e.target.value)}>
             <option value="">Choose channel</option>
-            {filtered.map((channel) => <option key={channel.id} value={channel.id}>{channel.name}</option>)}
+            {filtered.map((channel) => { const blocked = channel.isDisconnected || channel.isLocked || channel.isQueuePaused; const reason = channel.isDisconnected ? " · disconnected" : channel.isLocked ? " · locked" : channel.isQueuePaused ? " · queue paused" : channel.defaultToReminders ? " · reminder" : " · automatic"; return <option key={channel.id} value={channel.id} disabled={!!blocked}>{channel.name}{reason}</option>; })}
           </select>
         </label>
         <fieldset className="space-y-2"><legend className="text-sm font-medium">Approved Creative Library images (optional, up to 10)</legend>
@@ -170,7 +203,8 @@ export default function PublishingDesk() {
         <label className="block space-y-1 text-sm">Schedule date and time
           <input required type="datetime-local" className="w-full rounded-lg border p-2" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} />
         </label>
-        <button disabled={busy || !organizationId || !channelId || !caption.trim() || !contentTitle.trim() || !scheduledAt} className="rounded-full bg-black px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">{busy ? "Working…" : "Save for Founder approval"}</button>
+        {platform === "tiktok" && !!selectedVideoJobId && <label className="flex items-start gap-2 rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-xs"><input type="checkbox" checked={isAiGeneratedTikTok} onChange={(event) => setIsAiGeneratedTikTok(event.target.checked)} className="mt-0.5"/><span><strong>Disclose AI-generated video on TikTok</strong><span className="mt-1 block text-neutral-500">Selected by default for AI-produced Studio videos. Turn this off only if the video does not contain AI-generated media.</span></span></label>}
+        <button disabled={busy || !organizationId || !channelId || !caption.trim() || !contentTitle.trim() || !scheduledAt || bufferCheck.status !== "connected"} className="rounded-full bg-black px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">{busy ? "Working…" : "Save for Founder approval"}</button>
       </form>
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">Publishing queue</h2><button type="button" onClick={() => void syncStatuses()} disabled={syncing || busy} className="rounded-full border border-neutral-300 px-3 py-2 text-xs font-medium disabled:opacity-40">{syncing ? "Checking…" : "Sync Buffer status"}</button></div>

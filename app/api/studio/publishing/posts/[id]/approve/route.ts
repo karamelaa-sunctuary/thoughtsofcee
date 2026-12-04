@@ -40,20 +40,28 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
 
   let schedulingType: "automatic" | "notification" = "automatic";
   try {
-    const channelData = await bufferGraphQL<{ channels?: Array<{ id: string; service: string; type?: string | null; hasActiveMemberDevice?: boolean | null }> }>(
+    const channelData = await bufferGraphQL<{ channels?: Array<{
+      id: string; service: string; type?: string | null; hasActiveMemberDevice?: boolean | null;
+      isDisconnected?: boolean; isLocked?: boolean; isQueuePaused?: boolean;
+      metadata?: { defaultToReminders?: boolean | null } | null;
+    }> }>(
       `query FounderStudioVerifyScheduleChannel {
         channels(input: { organizationId: ${JSON.stringify(organizationId)} }) {
-          id service type hasActiveMemberDevice
+          id service type hasActiveMemberDevice isDisconnected isLocked isQueuePaused
+          metadata { ... on InstagramMetadata { defaultToReminders } ... on TiktokMetadata { defaultToReminders } }
         }
       }`,
     );
     const channel = channelData.channels?.find((item) => item.id === channelId && item.service.toLowerCase() === platform);
     if (!channel) return NextResponse.json({ error: "The connected Buffer channel could not be verified. Nothing was scheduled." }, { status: 409 });
-    if ((platform === "instagram" && channel.type === "profile") || (platform === "facebook" && channel.type === "group")) {
-      schedulingType = "notification";
-      if (channel.hasActiveMemberDevice === false) {
-        return NextResponse.json({ error: "This channel requires reminder publishing, but Buffer reports no active member device. Set up Buffer mobile notifications before scheduling." }, { status: 409 });
-      }
+    if (channel.isDisconnected) return NextResponse.json({ error: "The selected channel is disconnected in Buffer. Nothing was scheduled." }, { status: 409 });
+    if (channel.isLocked) return NextResponse.json({ error: "The selected channel is locked in Buffer. Nothing was scheduled." }, { status: 409 });
+    if (channel.isQueuePaused) return NextResponse.json({ error: "The Buffer queue for this channel is paused. Resume it before scheduling." }, { status: 409 });
+    const requiresReminder = (platform === "instagram" && channel.type === "profile") || (platform === "facebook" && channel.type === "group");
+    const prefersReminder = (platform === "instagram" || platform === "tiktok") && channel.metadata?.defaultToReminders === true;
+    schedulingType = requiresReminder || prefersReminder ? "notification" : "automatic";
+    if (schedulingType === "notification" && channel.hasActiveMemberDevice === false) {
+      return NextResponse.json({ error: "Buffer reminder publishing requires the Buffer mobile app on an active member device." }, { status: 409 });
     }
   } catch (error) {
     return NextResponse.json({ error: safeErrorMessage(error) }, { status: 503 });
@@ -107,8 +115,13 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
     const mimeType = typeof job?.manifest?.video?.mime_type === "string" ? job.manifest.video.mime_type : "";
     const sizeBytes = Number(job?.manifest?.video?.size_bytes || job?.manifest?.video?.bytes || 0);
     const storagePath = typeof job?.manifest?.video?.storage_path === "string" ? job.manifest.video.storage_path : "";
+    const requestedVideoPath = typeof post.metadata?.video_storage_path === "string" ? post.metadata.video_storage_path : "";
+    const requestedVideoVersion = Number(post.metadata?.video_version || 0);
+    const currentVideoVersion = Number(job?.manifest?.video?.version || 0);
     const extension = mimeType === "video/webm" ? "webm" : mimeType === "video/mp4" ? "mp4" : "";
-    if (jobError || !job || !storagePath || !extension || sizeBytes > 50 * 1024 * 1024) {
+    if (jobError || !job || !storagePath || !extension || sizeBytes > 50 * 1024 * 1024
+      || (requestedVideoPath && requestedVideoPath !== storagePath)
+      || (requestedVideoVersion && requestedVideoVersion !== currentVideoVersion)) {
       for (const path of publishedPaths) await founder.supabase.storage.from("studio-social-publishing").remove([path]);
       return NextResponse.json({ error: "The selected production video is no longer Founder-approved or available." }, { status: 409 });
     }
@@ -144,6 +157,12 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
     return NextResponse.json({ error: "Approval was already processed or could not be recorded." }, { status: 409 });
   }
 
+  const hasVideo = Boolean(post.metadata?.video_job_id);
+  const platformMetadata: Record<string, any> = {};
+  if (platform === "instagram") platformMetadata.instagram = { type: hasVideo ? "reel" : "post", shouldShareToFeed: true };
+  if (platform === "facebook") platformMetadata.facebook = { type: hasVideo ? "reel" : "post" };
+  if (platform === "tiktok" && hasVideo) platformMetadata.tiktok = { isAiGenerated: post.metadata?.tiktok_is_ai_generated === true };
+
   const query = `mutation FounderApprovedSchedule($input: CreatePostInput!) {
     createPost(input: $input) {
       ... on PostActionSuccess { post { id text dueAt status } }
@@ -156,6 +175,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
         text: post.caption, channelId, schedulingType,
         mode: "customScheduled", dueAt: dueAt.toISOString(),
         ...(bufferAssets.length ? { assets: bufferAssets } : {}),
+        ...(Object.keys(platformMetadata).length ? { metadata: platformMetadata } : {}),
       },
     });
     const created = result.createPost?.post;

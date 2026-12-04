@@ -33,7 +33,8 @@ export async function GET() {
     if (videoJobId) {
       const { data: job } = await founder.supabase.from("studio_production_jobs").select("manifest")
         .eq("id", videoJobId).eq("user_id", founder.userId).maybeSingle();
-      const videoPath = typeof job?.manifest?.video?.storage_path === "string" ? job.manifest.video.storage_path : "";
+      const savedPath = typeof post.metadata?.video_storage_path === "string" ? post.metadata.video_storage_path : "";
+      const videoPath = savedPath || (typeof job?.manifest?.video?.storage_path === "string" ? job.manifest.video.storage_path : "");
       if (videoPath) {
         const { data: signedVideo } = await founder.supabase.storage.from("studio-production").createSignedUrl(videoPath, 3600);
         videoPreview = signedVideo?.signedUrl ?? null;
@@ -41,7 +42,7 @@ export async function GET() {
     }
     return { ...post, media_preview: previews, video_preview: videoPreview };
   }));
-  return NextResponse.json({ items, publishingEnabled: false });
+  return NextResponse.json({ items, publishingEnabled: Boolean(process.env.BUFFER_API_KEY) });
 }
 
 export async function POST(request: Request) {
@@ -59,9 +60,13 @@ export async function POST(request: Request) {
   const videoJobId = typeof body?.videoJobId === "string" ? body.videoJobId.trim() : "";
   const contentTitle = typeof body?.contentTitle === "string" ? body.contentTitle.trim().slice(0, 120) : "";
   const requestedContentPieceId = typeof body?.contentPieceId === "string" ? body.contentPieceId.trim() : "";
+  const isAiGeneratedTikTok = body?.isAiGeneratedTikTok === true;
 
   if (!PLATFORMS.has(platform) || !channelId || !organizationId || !caption || caption.length > 5000 || assetIds.length > 10 || assetIds.some((id: string) => !/^[0-9a-f-]{36}$/i.test(id)) || (videoJobId && !/^[0-9a-f-]{36}$/i.test(videoJobId)) || (videoJobId && assetIds.length > 0) || !contentTitle || (requestedContentPieceId && !/^[0-9a-f-]{36}$/i.test(requestedContentPieceId))) {
     return NextResponse.json({ error: "Choose a supported platform, connected channel, organisation and caption (up to 5,000 characters)." }, { status: 400 });
+  }
+  if ((platform === "instagram" || platform === "tiktok") && !videoJobId && assetIds.length === 0) {
+    return NextResponse.json({ error: "Instagram and TikTok posts need an approved image or video." }, { status: 400 });
   }
   if (!/^[A-Za-z0-9_:-]+$/.test(organizationId) || !/^[A-Za-z0-9_:-]+$/.test(channelId)) {
     return NextResponse.json({ error: "The selected Buffer destination is invalid." }, { status: 400 });
@@ -74,19 +79,31 @@ export async function POST(request: Request) {
   let channelType: string | null = null;
   let schedulingType: "automatic" | "notification" = "automatic";
   try {
-    const data = await bufferGraphQL<{ channels?: Array<{ id: string; service: string; name: string; type?: string | null; hasActiveMemberDevice?: boolean | null }> }>(
+    const data = await bufferGraphQL<{ channels?: Array<{
+      id: string; service: string; name: string; type?: string | null;
+      hasActiveMemberDevice?: boolean | null; isDisconnected?: boolean; isLocked?: boolean; isQueuePaused?: boolean;
+      metadata?: { defaultToReminders?: boolean | null } | null;
+    }> }>(
       `query FounderStudioVerifyChannel {
-        channels(input: { organizationId: ${JSON.stringify(organizationId)} }) { id service name type hasActiveMemberDevice }
+        channels(input: { organizationId: ${JSON.stringify(organizationId)} }) {
+          id service name type hasActiveMemberDevice isDisconnected isLocked isQueuePaused
+          metadata { ... on InstagramMetadata { defaultToReminders } ... on TiktokMetadata { defaultToReminders } }
+        }
       }`,
     );
     const channel = data.channels?.find((item) => item.id === channelId && item.service.toLowerCase() === platform);
     if (!channel) return NextResponse.json({ error: "That channel is not connected to this Buffer organisation." }, { status: 400 });
-    if (((platform === "instagram" && channel.type === "profile") || (platform === "facebook" && channel.type === "group")) && channel.hasActiveMemberDevice === false) {
-      return NextResponse.json({ error: "This channel requires reminder publishing, but Buffer reports no active member device. Set up Buffer mobile notifications before preparing posts." }, { status: 409 });
-    }
+    if (channel.isDisconnected) return NextResponse.json({ error: "This channel is disconnected in Buffer. Reconnect it before preparing posts." }, { status: 409 });
+    if (channel.isLocked) return NextResponse.json({ error: "This channel is locked by the Buffer organisation plan and cannot accept posts." }, { status: 409 });
+    if (channel.isQueuePaused) return NextResponse.json({ error: "This channel's Buffer queue is paused. Resume it in Buffer before preparing posts." }, { status: 409 });
     channelName = channel.name;
     channelType = channel.type ?? null;
-    schedulingType = (platform === "instagram" && channel.type === "profile") || (platform === "facebook" && channel.type === "group") ? "notification" : "automatic";
+    const requiresReminder = (platform === "instagram" && channel.type === "profile") || (platform === "facebook" && channel.type === "group");
+    const prefersReminder = (platform === "instagram" || platform === "tiktok") && channel.metadata?.defaultToReminders === true;
+    schedulingType = requiresReminder || prefersReminder ? "notification" : "automatic";
+    if (schedulingType === "notification" && channel.hasActiveMemberDevice === false) {
+      return NextResponse.json({ error: "This channel is set to reminder publishing, but Buffer reports no active member device. Install and sign in to the Buffer mobile app before preparing posts." }, { status: 409 });
+    }
   } catch (error) {
     return NextResponse.json({ error: safeErrorMessage(error) }, { status: 503 });
   }
@@ -111,7 +128,7 @@ export async function POST(request: Request) {
     contentPieceId = requestedContentPieceId;
   }
 
-  let approvedVideo: { id: string; title: string; mime_type: string; size_bytes: number } | null = null;
+  let approvedVideo: { id: string; title: string; mime_type: string; size_bytes: number; storage_path: string; version: number } | null = null;
   if (videoJobId) {
     const { data: job, error: jobError } = await founder.supabase.from("studio_production_jobs")
       .select("id,manifest").eq("id", videoJobId).eq("user_id", founder.userId)
@@ -122,7 +139,7 @@ export async function POST(request: Request) {
     if (jobError || !job || !["video/webm", "video/mp4"].includes(mimeType) || !job.manifest?.video?.storage_path || sizeBytes > 50 * 1024 * 1024) {
       return NextResponse.json({ error: "Choose a final Founder-approved video under 50 MB from Production." }, { status: 400 });
     }
-    approvedVideo = { id: job.id, title: String(job.manifest?.title || job.manifest?.video?.title || "Approved production video"), mime_type: mimeType, size_bytes: sizeBytes };
+    approvedVideo = { id: job.id, title: String(job.manifest?.title || job.manifest?.video?.title || "Approved production video"), mime_type: mimeType, size_bytes: sizeBytes, storage_path: String(job.manifest.video.storage_path), version: Number(job.manifest.video.version || 0) };
   }
 
   const now = new Date().toISOString();
@@ -136,7 +153,14 @@ export async function POST(request: Request) {
       founder_approval_required: true, publishing_state: "awaiting_founder_approval",
       created_from: "founder_studio", content_type: approvedVideo ? "video" : approvedAssets.length ? "image" : "text",
       buffer_channel_name: channelName, buffer_channel_type: channelType,
-      scheduling_type: schedulingType, asset_ids: approvedAssets.map((asset) => asset.id), video_job_id: approvedVideo?.id ?? null,
+      scheduling_type: schedulingType,
+      asset_ids: approvedAssets.map((asset) => asset.id),
+      video_job_id: approvedVideo?.id ?? null,
+      video_storage_path: approvedVideo?.storage_path ?? null,
+      video_version: approvedVideo?.version ?? null,
+      video_mime_type: approvedVideo?.mime_type ?? null,
+      video_size_bytes: approvedVideo?.size_bytes ?? null,
+      tiktok_is_ai_generated: platform === "tiktok" && Boolean(approvedVideo) ? isAiGeneratedTikTok : false,
       content_piece_id: contentPieceId, content_piece_title: contentTitle,
     },
     created_at: now, updated_at: now,
