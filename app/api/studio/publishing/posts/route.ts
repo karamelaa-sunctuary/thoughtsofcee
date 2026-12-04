@@ -57,7 +57,7 @@ export async function POST(request: Request) {
   const contentTitle = typeof body?.contentTitle === "string" ? body.contentTitle.trim().slice(0, 120) : "";
   const requestedContentPieceId = typeof body?.contentPieceId === "string" ? body.contentPieceId.trim() : "";
 
-  if (!PLATFORMS.has(platform) || !channelId || !organizationId || !caption || caption.length > 5000 || assetIds.length > 10 || assetIds.some((id: string) => !/^[0-9a-f-]{36}$/i.test(id)) || (videoJobId && !/^[0-9a-f-]{36}$/i.test(videoJobId)) || (videoJobId && assetIds.length > 0)) {
+  if (!PLATFORMS.has(platform) || !channelId || !organizationId || !caption || caption.length > 5000 || assetIds.length > 10 || assetIds.some((id: string) => !/^[0-9a-f-]{36}$/i.test(id)) || (videoJobId && !/^[0-9a-f-]{36}$/i.test(videoJobId)) || (videoJobId && assetIds.length > 0) || !contentTitle || (requestedContentPieceId && !/^[0-9a-f-]{36}$/i.test(requestedContentPieceId))) {
     return NextResponse.json({ error: "Choose a supported platform, connected channel, organisation and caption (up to 5,000 characters)." }, { status: 400 });
   }
   if (!/^[A-Za-z0-9_:-]+$/.test(organizationId) || !/^[A-Za-z0-9_:-]+$/.test(channelId)) {
@@ -102,9 +102,9 @@ export async function POST(request: Request) {
   let contentPieceId = randomUUID();
   if (requestedContentPieceId) {
     const { data: existingPiece, error: pieceError } = await founder.supabase.from("social_posts")
-      .select("id").eq("user_id", founder.userId)
+      .select("id,metadata").eq("user_id", founder.userId)
       .eq("metadata->>content_piece_id", requestedContentPieceId).limit(1).maybeSingle();
-    if (pieceError || !existingPiece) return NextResponse.json({ error: "That content piece is not available to this Founder." }, { status: 404 });
+    if (pieceError || !existingPiece || existingPiece.metadata?.content_piece_title !== contentTitle) return NextResponse.json({ error: "Choose an existing content piece and keep its title unchanged, or start a new piece." }, { status: 404 });
     contentPieceId = requestedContentPieceId;
   }
 
