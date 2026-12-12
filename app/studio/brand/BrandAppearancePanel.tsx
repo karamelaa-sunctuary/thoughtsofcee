@@ -10,16 +10,16 @@ type Theme = {
   editorialFont: string; radius: number; subtitle: string;
 };
 const DEFAULTS: Theme = {
-  paper: "#FFFFFF", paperLight: "#F5F1EB", ink: "#000000", softInk: "#292522",
-  accent: "#765D4B", line: "#E8E3DC",
+  paper: "#FBFAF7", paperLight: "#F3EDE4", ink: "#000000", softInk: "#292522",
+  accent: "#765D4B", line: "#E5DDD3",
   headingFont: 'Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif',
   bodyFont: 'var(--font-manrope), Manrope, Arial, sans-serif',
   editorialFont: 'var(--font-cormorant), Georgia, serif',
   radius: 14, subtitle: "FOUNDER STUDIO",
 };
 const COLORS: { key: keyof Pick<Theme,"paper"|"paperLight"|"ink"|"softInk"|"accent"|"line">; label: string; note: string }[] = [
-  { key:"paper", label:"Clean white", note:"Main workspace background" },
-  { key:"paperLight", label:"Warm white", note:"Cards and writing surfaces" },
+  { key:"paper", label:"Warm white", note:"Main workspace background" },
+  { key:"paperLight", label:"Soft cream", note:"Cards and writing surfaces" },
   { key:"ink", label:"Display black", note:"Headlines and primary text" },
   { key:"softInk", label:"Soft charcoal", note:"Body text and dark surfaces" },
   { key:"accent", label:"Muted mocha", note:"Highlights and editorial accents" },
@@ -43,7 +43,7 @@ const EDITORIAL = [
 export default function BrandAppearancePanel(){
  const [theme,setTheme]=useState<Theme>(DEFAULTS);
  const [saved,setSaved]=useState(false);
- useEffect(()=>{try{const raw=localStorage.getItem(STUDIO_THEME_KEY);if(raw){const saved=JSON.parse(raw) as Partial<Theme>;const migrated={...DEFAULTS,...saved};if(saved.paper?.toUpperCase()==="#EAE4DB")migrated.paper=DEFAULTS.paper;if(saved.paperLight?.toUpperCase()==="#F5F0E9")migrated.paperLight=DEFAULTS.paperLight;if(saved.line?.toUpperCase()==="#CFC4B7")migrated.line=DEFAULTS.line;setTheme(migrated);}}catch{}},[]);
+ useEffect(()=>{try{const raw=localStorage.getItem(STUDIO_THEME_KEY);if(raw){const saved=JSON.parse(raw) as Partial<Theme>;const migrated={...DEFAULTS,...saved};if(["#EAE4DB","#FFFFFF","#FBFAF7"].includes(saved.paper?.toUpperCase()??""))migrated.paper=DEFAULTS.paper;if(["#F5F0E9","#F5F1EB","#F3EDE4"].includes(saved.paperLight?.toUpperCase()??""))migrated.paperLight=DEFAULTS.paperLight;if(["#CFC4B7","#E8E3DC","#E5DDD3"].includes(saved.line?.toUpperCase()??""))migrated.line=DEFAULTS.line;setTheme(migrated);}}catch{}},[]);
  function update<K extends keyof Theme>(key:K,value:Theme[K]){setTheme(t=>({...t,[key]:value}));setSaved(false);}
  function save(){localStorage.setItem(STUDIO_THEME_KEY,JSON.stringify(theme));setSaved(true);window.dispatchEvent(new Event("toc-studio-theme-updated"));}
  function reset(){setTheme(DEFAULTS);localStorage.removeItem(STUDIO_THEME_KEY);setSaved(false);}
