@@ -47,10 +47,10 @@ export default function VideoGallery() {
           {videos.map((video, index) => (
             <article
               key={video.src}
-              className="w-[260px] flex-none snap-start sm:w-[300px] md:w-[calc(25%-15px)]"
+              className="video-card group w-[260px] flex-none snap-start sm:w-[300px] md:w-[calc(25%-15px)]"
             >
               {/* Video */}
-              <div className="aspect-[9/16] overflow-hidden bg-[#D8CEC2]">
+              <div className="video-frame aspect-[9/16] overflow-hidden bg-[#D8CEC2]">
                 <video
                   src={video.src}
                   controls
@@ -61,7 +61,7 @@ export default function VideoGallery() {
               </div>
 
               {/* Video Title */}
-              <div className="mt-5 flex items-center justify-between border-b border-black/30 pb-4">
+              <div className="video-meta mt-5 flex items-center justify-between border-b border-black/30 pb-4">
                 <h3 className="font-[Impact,Haettenschweiler,'Arial Narrow Bold',sans-serif] text-xl uppercase tracking-tight text-black sm:text-2xl">
                   {video.title}
                 </h3>
