@@ -13,7 +13,7 @@ type KitItem = {
   founder_note?: string;
   pin?: boolean;
 };
-type KitImport = {
+type Handoff = { item_id: string; item_title: string; status: string; content_task_id?: string | null; error_message?: string | null };\ntype KitImport = {
   id: string;
   project_id: string;
   archive_name: string;
@@ -40,7 +40,7 @@ export default function LaunchKitImporter() {
   const [projectId, setProjectId] = useState(PROJECT_FALLBACK);
   const [file, setFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [imports, setImports] = useState<KitImport[]>([]);
+  const [imports, setImports] = useState<KitImport[]>([]);\n  const [handoffs, setHandoffs] = useState<Handoff[]>([]);\n  const [handoffBusy, setHandoffBusy] = useState("");
   const [activeId, setActiveId] = useState("");
   const [busy, setBusy] = useState(false);
   const [busyItem, setBusyItem] = useState("");
@@ -111,6 +111,29 @@ export default function LaunchKitImporter() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function handoffItem(item: KitItem) {
+    if (!activeImport || item.review_status !== "approved") return;
+    setHandoffBusy(item.id); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/studio/launch-kit/handoff", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ import_id: activeImport.id, item_ids: [item.id] }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Production handoff failed.");
+      const result = Array.isArray(data.results) ? data.results[0] : null;
+      if (result?.status === "awaiting_founder" || result?.status === "already_handed_off") {
+        setMessage("Sent to Content Team. Its script and producer package will return for a separate Founder review. No assets are approved and nothing is published.");
+      } else if (result?.status === "already_processing") {
+        setMessage("This item is already being handed to the Content Team.");
+      } else {
+        throw new Error(result?.error || "This item could not be handed off.");
+      }
+      await loadImports();
+    } catch (e) { setError(e instanceof Error ? e.message : "Production handoff failed."); }
+    finally { setHandoffBusy(""); }
   }
 
   async function reviewItem(item: KitItem, decision: "approved" | "changes_requested") {
@@ -209,9 +232,9 @@ export default function LaunchKitImporter() {
               <label className="mt-4 block text-[9px] font-bold uppercase tracking-wider text-[#765D4B]">Founder review note
                 <textarea value={notes[item.id] ?? item.founder_note ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [item.id]: event.target.value }))} rows={2} maxLength={1200} placeholder="Add a note or requested refinement…" className="mt-2 w-full border border-[#CFC4B7] bg-white p-3 text-xs font-normal text-black"/>
               </label>
-              <div className="mt-3 flex flex-wrap gap-2">
+              {handoffs.filter((handoff) => handoff.item_id === item.id).map((handoff) => <div key={handoff.item_id} className="mt-3 w-full border border-[#CFC4B7] bg-[#EAE4DB] p-3 text-[10px] leading-5"><strong className="uppercase tracking-wider">Production: {handoff.status.replaceAll("_", " ")}</strong>{handoff.content_task_id && <p><a className="font-bold underline" href={`/studio/content-team?task_id=${handoff.content_task_id}`}>Open Content Team review ↗</a></p>}{handoff.error_message && <p className="text-red-800">{handoff.error_message}</p>}</div>)}\n              <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" disabled={busyItem === item.id} onClick={() => reviewItem(item, "changes_requested")} className="border border-[#765D4B] px-4 py-2.5 text-[9px] font-bold uppercase tracking-wider text-[#765D4B] disabled:opacity-40">Request changes</button>
-                <button type="button" disabled={busyItem === item.id} onClick={() => reviewItem(item, "approved")} className="bg-black px-4 py-2.5 text-[9px] font-bold uppercase tracking-wider text-[#F5F0E9] disabled:opacity-40">{busyItem === item.id ? "Saving…" : "Approve this item"}</button>
+                <button type="button" disabled={busyItem === item.id} onClick={() => reviewItem(item, "approved")} className="bg-black px-4 py-2.5 text-[9px] font-bold uppercase tracking-wider text-[#F5F0E9] disabled:opacity-40">{busyItem === item.id ? "Saving…" : "Approve this item"}</button>\n                {item.review_status === "approved" && <button type="button" disabled={handoffBusy === item.id || handoffs.some((h) => h.item_id === item.id && h.status === "processing")} onClick={() => handoffItem(item)} className="border border-[#765D4B] px-4 py-2.5 text-[9px] font-bold uppercase tracking-wider text-[#765D4B] disabled:opacity-40">{handoffBusy === item.id ? "Sending…" : "Send to Content Team"}</button>}
               </div>
             </article>)}
           </div>
