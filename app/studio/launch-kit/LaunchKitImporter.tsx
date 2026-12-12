@@ -81,7 +81,7 @@ export default function LaunchKitImporter() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function changeProject(nextId: string) {
+  async function selectImport(nextId: string) {\n    setActiveId(nextId);\n    try {\n      const response = await fetch("/api/studio/launch-kit/handoff?import_id=" + encodeURIComponent(nextId), { cache: "no-store" });\n      const data = await response.json();\n      if (response.ok) setHandoffs(Array.isArray(data.handoffs) ? data.handoffs as Handoff[] : []);\n    } catch { setHandoffs([]); }\n  }\n\n  async function changeProject(nextId: string) {
     setProjectId(nextId);
     setError("");
     try { await loadImports(nextId); }
@@ -208,7 +208,7 @@ export default function LaunchKitImporter() {
       </div>
       {!imports.length ? <p className="mt-5 border border-dashed border-[#B9AA9A] p-7 text-sm text-[#6B625A]">No Launch Kits imported yet. Upload the ZIP above to create your first private review workspace.</p> : <>
         <div className="mt-5 flex flex-wrap gap-2">
-          {imports.map((item) => <button key={item.id} type="button" onClick={() => setActiveId(item.id)} className={"border px-4 py-3 text-left text-xs transition " + (activeImport?.id === item.id ? "border-black bg-[#292522] text-[#F5F0E9]" : "border-[#CFC4B7] bg-[#F5F0E9] hover:border-[#765D4B]")}>
+          {imports.map((item) => <button key={item.id} type="button" onClick={() => void selectImport(item.id)} className={"border px-4 py-3 text-left text-xs transition " + (activeImport?.id === item.id ? "border-black bg-[#292522] text-[#F5F0E9]" : "border-[#CFC4B7] bg-[#F5F0E9] hover:border-[#765D4B]")}>
             <span className="block font-semibold">{item.manifest.project || item.archive_name}</span>
             <span className="mt-1 block text-[9px] uppercase tracking-wider opacity-70">{item.item_count} items · {new Date(item.created_at).toLocaleDateString()}</span>
           </button>)}
