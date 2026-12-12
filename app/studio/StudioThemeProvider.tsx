@@ -8,8 +8,8 @@ type Theme = {
   editorialFont: string; radius: number; subtitle: string;
 };
 const DEFAULTS: Theme = {
-  paper: "#EAE4DB", paperLight: "#F5F0E9", ink: "#000000", softInk: "#292522",
-  accent: "#765D4B", line: "#CFC4B7",
+  paper: "#FFFFFF", paperLight: "#F5F1EB", ink: "#000000", softInk: "#292522",
+  accent: "#765D4B", line: "#E8E3DC",
   headingFont: 'Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif',
   bodyFont: 'var(--font-manrope), Manrope, Arial, sans-serif',
   editorialFont: 'var(--font-cormorant), Georgia, serif',
@@ -20,8 +20,16 @@ export function StudioThemeProvider({ children }: { children: React.ReactNode })
   const [theme, setTheme] = useState<Theme>(DEFAULTS);
   useEffect(() => {
     const applySaved = () => {
-      try { const saved = localStorage.getItem(STUDIO_THEME_KEY); setTheme(saved ? { ...DEFAULTS, ...JSON.parse(saved) } : DEFAULTS); }
-      catch { setTheme(DEFAULTS); }
+      try {
+        const raw = localStorage.getItem(STUDIO_THEME_KEY);
+        if (!raw) { setTheme(DEFAULTS); return; }
+        const saved = JSON.parse(raw) as Partial<Theme>;
+        const migrated = { ...DEFAULTS, ...saved };
+        if (saved.paper?.toUpperCase() === "#EAE4DB") migrated.paper = DEFAULTS.paper;
+        if (saved.paperLight?.toUpperCase() === "#F5F0E9") migrated.paperLight = DEFAULTS.paperLight;
+        if (saved.line?.toUpperCase() === "#CFC4B7") migrated.line = DEFAULTS.line;
+        setTheme(migrated);
+      } catch { setTheme(DEFAULTS); }
     };
     applySaved();
     window.addEventListener("toc-studio-theme-updated", applySaved);
