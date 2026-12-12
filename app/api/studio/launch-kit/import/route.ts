@@ -170,13 +170,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "The manifest must contain no more than 100 review items." }, { status: 400 });
   }
   const fileNames = new Set(files.map((file) => file.name));
-  const manifestItems = (sourceManifest.items as ManifestItem[]).map((item, index) => {
-    if (!item || typeof item !== "object" || typeof item.id !== "string" || typeof item.title !== "string" ||
-      typeof item.file !== "string" || !fileNames.has(item.file)) {
-      throw new Error("Manifest item " + (index + 1) + " has missing or invalid details, or refers to a file that is not in the ZIP.");
-    }
-    return { ...item, source_status: item.status ?? null, review_status: "pending", founder_note: "" };
-  });
+  let manifestItems: ManifestItem[];
+  try {
+    manifestItems = (sourceManifest.items as ManifestItem[]).map((item, index) => {
+      if (!item || typeof item !== "object" || typeof item.id !== "string" || typeof item.title !== "string" ||
+        typeof item.file !== "string" || !fileNames.has(item.file)) {
+        throw new Error("Manifest item " + (index + 1) + " has missing or invalid details, or refers to a file that is not in the ZIP.");
+      }
+      return { ...item, source_status: item.status ?? null, review_status: "pending", founder_note: "" };
+    });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "The manifest contains an invalid item." }, { status: 400 });
+  }
   const safeManifest = {
     ...sourceManifest,
     items: manifestItems,
