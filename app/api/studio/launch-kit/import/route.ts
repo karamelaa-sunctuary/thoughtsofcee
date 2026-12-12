@@ -177,7 +177,7 @@ export async function POST(request: Request) {
         typeof item.file !== "string" || !fileNames.has(item.file)) {
         throw new Error("Manifest item " + (index + 1) + " has missing or invalid details, or refers to a file that is not in the ZIP.");
       }
-      return { ...item, source_status: item.status ?? null, review_status: "pending", founder_note: "" };
+      return { ...item, source_status: item.status ?? null, review_status: "pending" as const, founder_note: "" };
     });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "The manifest contains an invalid item." }, { status: 400 });
