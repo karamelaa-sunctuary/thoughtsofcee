@@ -6,12 +6,12 @@
    ======================================== */
 
 :root {
-  --paper: #FFFFFF;
-  --paper-light: #F5F1EB;
+  --paper: #FBFAF7;
+  --paper-light: #F3EDE4;
   --ink: #000000;
   --ink-soft: #292522;
   --accent: #765D4B;
-  --line: #E8E3DC;
+  --line: #E5DDD3;
   --dark: #000000;
 
   --font-heading: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
@@ -42,9 +42,9 @@ body {
 }
 
 /* White-first public surfaces. Legacy cream utility classes now resolve to white or a soft warm panel. */
-body [class*="bg-[#EAE4DB]"] { background-color: #FFFFFF !important; }
-body [class*="bg-[#E4DDD3]"] { background-color: #F8F6F2 !important; }
-body [class*="bg-[#F5F0E9]"] { background-color: #F5F1EB !important; }
+body [class*="bg-[#EAE4DB]"] { background-color: #F5F1EB !important; }
+body [class*="bg-[#E4DDD3]"] { background-color: #F1EAE0 !important; }
+body [class*="bg-[#F5F0E9]"] { background-color: #FAF8F4 !important; }
 
 ::selection {
   background: var(--ink);
@@ -509,12 +509,12 @@ nav {
 
 /* Editable Founder Studio identity: values are supplied by StudioThemeProvider. */
 [data-studio-theme] {
-  --paper: var(--studio-paper, #EAE4DB);
-  --paper-light: var(--studio-paper-light, #F5F0E9);
+  --paper: var(--studio-paper, #FBFAF7);
+  --paper-light: var(--studio-paper-light, #F3EDE4);
   --ink: var(--studio-ink, #000000);
   --ink-soft: var(--studio-soft-ink, #292522);
   --accent: var(--studio-accent, #765D4B);
-  --line: var(--studio-line, #CFC4B7);
+  --line: var(--studio-line, #E5DDD3);
   color: var(--studio-soft-ink, #292522);
   font-family: var(--studio-body-font, var(--font-body));
 }
@@ -832,7 +832,7 @@ nav {
   top: 0;
   z-index: 30;
   min-height: 64px;
-  background: rgba(255,255,255,.94);
+  background: rgba(251,250,247,.94);
   backdrop-filter: blur(14px);
   border-bottom-color: rgba(118,93,75,.22);
 }
@@ -893,7 +893,7 @@ nav {
 .studio-global-nav {
   width: 258px;
   padding: 25px 16px 18px;
-  background: linear-gradient(180deg,#F8F6F2 0%,#F3F0EB 100%);
+  background: linear-gradient(180deg,#F3EDE4 0%,#EEE6DC 100%);
   border-right-color: rgba(118,93,75,.2);
 }
 .studio-global-brand {
@@ -928,7 +928,7 @@ nav {
 }
 .studio-mobile-nav {
   border-bottom-color: rgba(118,93,75,.22);
-  background: rgba(255,255,255,.96);
+  background: rgba(251,250,247,.96);
 }
 .studio-mobile-nav a,
 .studio-mobile-nav__group > button {
@@ -967,7 +967,7 @@ nav {
 .our-room-header-label strong { color: #171411; font-weight: 900; }
 
 .studio-global-nav {
-  background: #F8F6F2;
+  background: #F3EDE4;
 }
 .studio-global-nav__label,
 .studio-nav-group__label {
@@ -1017,4 +1017,179 @@ nav {
 }
 .studio-our-room > header > * {
   min-width: 0;
+}
+
+
+/* ========================================
+   THOUGHTS OF CEE — WARM EDITORIAL INTERACTION
+   ======================================== */
+.public-site {
+  background: #FBFAF7;
+}
+.public-site a,
+.public-site button {
+  -webkit-tap-highlight-color: transparent;
+}
+.public-site header {
+  background: rgba(245,241,235,.94);
+  border-bottom-color: rgba(118,93,75,.18);
+  backdrop-filter: blur(14px);
+}
+.public-site header nav > div a {
+  transition: color .22s ease, opacity .22s ease;
+}
+.public-site header nav > div a::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: #765D4B;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform .24s cubic-bezier(.2,.7,.2,1);
+}
+.public-site header nav > div a:hover::after,
+.public-site header nav > div a:focus-visible::after {
+  transform: scaleX(1);
+}
+.public-site header nav > a:first-child span span {
+  transition: transform .25s ease, background-color .25s ease;
+}
+.public-site header nav > a:first-child:hover span span:nth-child(1) { transform: translateY(-3px); background:#765D4B; }
+.public-site header nav > a:first-child:hover span span:nth-child(2) { transform: translateY(2px); background:#765D4B; }
+.public-site header nav > a:first-child:hover span span:nth-child(3) { transform: translateY(-3px); background:#765D4B; }
+
+.public-site article.group {
+  position: relative;
+  transition: transform .28s ease, background-color .28s ease, box-shadow .28s ease;
+}
+.public-site article.group:hover {
+  transform: translateY(-4px);
+  background: rgba(245,241,235,.72);
+  box-shadow: 0 12px 28px rgba(62,48,36,.055);
+}
+.public-site article.group h3 {
+  transition: color .24s ease, transform .24s ease;
+}
+.public-site article.group:hover h3 {
+  color: #765D4B;
+  transform: translateX(2px);
+}
+.public-site article.group a span {
+  display: inline-block;
+  transition: transform .22s ease;
+}
+.public-site article.group:hover a span {
+  transform: translateX(5px);
+}
+
+.public-site .recent-writing-item {
+  transition: background-color .25s ease, padding .25s ease, border-color .25s ease;
+}
+.public-site .recent-writing-item:hover {
+  background: #F5F1EB;
+  border-color: rgba(118,93,75,.45);
+  padding-left: 14px;
+  padding-right: 14px;
+}
+.public-site .video-card .video-frame {
+  overflow: hidden;
+  background: #E8DED1;
+}
+.public-site .video-card video,
+.public-site .editorial-image img {
+  transition: transform .65s cubic-bezier(.2,.7,.2,1), filter .4s ease;
+}
+.public-site .video-card:hover video,
+.public-site .editorial-image:hover img {
+  transform: scale(1.035);
+  filter: saturate(1.04);
+}
+.public-site .video-card h3 {
+  transition: color .22s ease, letter-spacing .22s ease;
+}
+.public-site .video-card:hover h3 {
+  color: #765D4B;
+  letter-spacing: .01em;
+}
+.public-site .video-card .video-meta {
+  transition: border-color .22s ease;
+}
+.public-site .video-card:hover .video-meta {
+  border-color: #765D4B;
+}
+.public-site a.editorial-link,
+.public-site a[class*="border-b-2"] {
+  transition: color .22s ease, border-color .22s ease, gap .22s ease, transform .22s ease;
+}
+.public-site a.editorial-link:hover,
+.public-site a[class*="border-b-2"]:hover {
+  color: #765D4B;
+  transform: translateY(-2px);
+}
+.public-site a:focus-visible,
+.public-site button:focus-visible {
+  outline: 2px solid #765D4B;
+  outline-offset: 4px;
+  border-radius: 3px;
+}
+.public-site a:active,
+.public-site button:active {
+  transform: scale(.985);
+}
+
+/* Founder Studio keeps its clean workspace, with warmer work surfaces and tactile cards. */
+.studio-app-content {
+  background:
+    radial-gradient(ellipse at 78% 5%, rgba(216,201,184,.24), transparent 38rem),
+    #FBFAF7;
+}
+.studio-app-content > main {
+  background-color: #FBFAF7;
+}
+.studio-app-content > main > header {
+  background: rgba(251,250,247,.94);
+}
+.studio-global-nav {
+  background: linear-gradient(180deg,#F3EDE4 0%,#EEE6DC 100%);
+}
+.studio-app-content main a.group {
+  transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease, background-color .25s ease;
+}
+.studio-app-content main a.group:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 26px rgba(62,48,36,.07);
+}
+.studio-app-content main a.group img {
+  transition: transform .55s cubic-bezier(.2,.7,.2,1);
+}
+.studio-app-content main a.group:hover img {
+  transform: scale(1.025);
+}
+.studio-app-content main button:not(:disabled) {
+  transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease, border-color .18s ease;
+}
+.studio-app-content main button:not(:disabled):active {
+  transform: scale(.985);
+}
+.studio-app-content main button:focus-visible,
+.studio-app-content main a:focus-visible {
+  outline: 2px solid #765D4B;
+  outline-offset: 3px;
+}
+@media (hover: none) {
+  .public-site article.group:active,
+  .studio-app-content main a.group:active {
+    transform: scale(.99);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .public-site *,
+  .studio-app-content * {
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
