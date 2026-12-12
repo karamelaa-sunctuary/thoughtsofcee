@@ -13,7 +13,7 @@ import Image from "next/image";
 
 export default function Home() {
   return (
-    <main className="min-h-screen bg-[#EAE4DB] text-black">
+    <main className="public-site min-h-screen bg-white text-black">
       <Navbar />
 
       {/* HERO */}
@@ -57,7 +57,7 @@ export default function Home() {
 <section className="px-6 pb-24">
   <div className="mx-auto max-w-5xl">
 
-    <div className="overflow-hidden">
+    <div className="editorial-image overflow-hidden">
       <Image
         src="/images/cee-editorial.png"
         alt="A vintage editorial still life of books, handwritten letters and a quiet writing space"
@@ -236,7 +236,7 @@ export default function Home() {
       
 {/* ABOUT CEE EDITORIAL IMAGE */}
 <section className="px-6 pb-24">
-  <div className="mx-auto max-w-7xl overflow-hidden">
+  <div className="editorial-image mx-auto max-w-7xl overflow-hidden">
     <Image
       src="/images/cee-about.png"
       alt="A vintage writing desk with handwritten letters, old books and warm afternoon light"
