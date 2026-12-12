@@ -6,12 +6,12 @@
    ======================================== */
 
 :root {
-  --paper: #EAE4DB;
-  --paper-light: #F5F0E9;
+  --paper: #FFFFFF;
+  --paper-light: #F5F1EB;
   --ink: #000000;
   --ink-soft: #292522;
   --accent: #765D4B;
-  --line: #CFC4B7;
+  --line: #E8E3DC;
   --dark: #000000;
 
   --font-heading: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
@@ -40,6 +40,11 @@ body {
   font-size: 16px;
   -webkit-font-smoothing: antialiased;
 }
+
+/* White-first public surfaces. Legacy cream utility classes now resolve to white or a soft warm panel. */
+body [class*="bg-[#EAE4DB]"] { background-color: #FFFFFF !important; }
+body [class*="bg-[#E4DDD3]"] { background-color: #F8F6F2 !important; }
+body [class*="bg-[#F5F0E9]"] { background-color: #F5F1EB !important; }
 
 ::selection {
   background: var(--ink);
@@ -815,19 +820,19 @@ nav {
 .studio-app-content {
   min-height: 100vh;
   background:
-    radial-gradient(ellipse at 85% 0%, rgba(216,201,184,.18), transparent 34rem),
-    #EAE4DB;
+    radial-gradient(ellipse at 85% 0%, rgba(216,201,184,.15), transparent 34rem),
+    #FFFFFF;
 }
 .studio-app-content > main {
   min-height: 100vh;
-  background-color: #EAE4DB;
+  background-color: #FFFFFF;
 }
 .studio-app-content > main > header {
   position: sticky;
   top: 0;
   z-index: 30;
   min-height: 64px;
-  background: rgba(234,228,219,.94);
+  background: rgba(255,255,255,.94);
   backdrop-filter: blur(14px);
   border-bottom-color: rgba(118,93,75,.22);
 }
@@ -888,7 +893,7 @@ nav {
 .studio-global-nav {
   width: 258px;
   padding: 25px 16px 18px;
-  background: linear-gradient(180deg,#E8E1D7 0%,#E2DAD0 100%);
+  background: linear-gradient(180deg,#F8F6F2 0%,#F3F0EB 100%);
   border-right-color: rgba(118,93,75,.2);
 }
 .studio-global-brand {
@@ -923,7 +928,7 @@ nav {
 }
 .studio-mobile-nav {
   border-bottom-color: rgba(118,93,75,.22);
-  background: rgba(234,228,219,.96);
+  background: rgba(255,255,255,.96);
 }
 .studio-mobile-nav a,
 .studio-mobile-nav__group > button {
@@ -962,7 +967,7 @@ nav {
 .our-room-header-label strong { color: #171411; font-weight: 900; }
 
 .studio-global-nav {
-  background: #EAE4DB;
+  background: #F8F6F2;
 }
 .studio-global-nav__label,
 .studio-nav-group__label {
