@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type Project = { id: string; title: string };
 type KitFile = { name: string; content: string; size_bytes: number };
@@ -39,6 +39,7 @@ export default function LaunchKitImporter() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState(PROJECT_FALLBACK);
   const [file, setFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [imports, setImports] = useState<KitImport[]>([]);
   const [activeId, setActiveId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -101,8 +102,7 @@ export default function LaunchKitImporter() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "The Launch Kit could not be imported.");
       setFile(null);
-      const input = event.currentTarget.querySelector<HTMLInputElement>('input[type="file"]');
-      if (input) input.value = "";
+      if (fileInputRef.current) fileInputRef.current.value = "";
       setMessage("Launch Kit imported as a private draft. No social posts were created or scheduled.");
       await loadImports();
       if (data.import?.id) setActiveId(data.import.id);
@@ -151,7 +151,7 @@ export default function LaunchKitImporter() {
             </select>
           </label>
           <label className="block text-[10px] font-bold uppercase tracking-wider text-[#765D4B]">Launch Kit ZIP
-            <input type="file" accept=".zip,application/zip" onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="mt-2 block w-full border border-[#CFC4B7] bg-white p-3 text-xs font-normal file:mr-3 file:border-0 file:bg-[#EAE4DB] file:px-3 file:py-2 file:text-[10px] file:font-bold file:uppercase file:tracking-wider"/>
+            <input ref={fileInputRef} type="file" accept=".zip,application/zip" onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="mt-2 block w-full border border-[#CFC4B7] bg-white p-3 text-xs font-normal file:mr-3 file:border-0 file:bg-[#EAE4DB] file:px-3 file:py-2 file:text-[10px] file:font-bold file:uppercase file:tracking-wider"/>
           </label>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-[10px] leading-5 text-[#765D4B]">ZIP up to 8 MB · up to 30 UTF-8 text files · Markdown, CSV and JSON.</p>
