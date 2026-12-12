@@ -21,6 +21,7 @@ const groups = [
     label: "Workroom",
     items: [
       { href: "/studio/content-team", label: "Content Team", icon: Users },
+      { href: "/studio/launch-kit", label: "Launch Kit Import", icon: FolderKanban },
       { href: "/studio/brief", label: "Brief Room", icon: PenSquare },
       { href: "/studio/assets", label: "Creative Library", icon: Image },
     ],
