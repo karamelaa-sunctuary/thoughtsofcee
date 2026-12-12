@@ -30,6 +30,7 @@ const navigation = [
   { label: "MAKE", links: [
     { href: "/studio/brief", label: "New brief", icon: Plus },
     { href: "/studio/content-team", label: "Content team", icon: Users },
+    { href: "/studio/launch-kit", label: "Launch Kit import", icon: FolderKanban },
     { href: "/studio/assets", label: "Creative library", icon: ImageIcon },
     { href: "/studio/create", label: "Design studio", icon: Palette },
     { href: "/studio/voice", label: "Voice studio", icon: MessageCircle },
