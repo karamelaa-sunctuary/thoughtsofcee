@@ -460,3 +460,49 @@ nav {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* PUBLIC SITE — editorial polish. These styles are deliberately scoped to the public homepage. */
+.public-site {
+  --font-body: var(--font-manrope), Manrope, Arial, sans-serif;
+  --font-editorial: var(--font-cormorant), Georgia, serif;
+  --font-typewriter: var(--font-special-elite), "Courier New", monospace;
+  font-family: var(--font-body);
+}
+.public-site .editorial-image { overflow: hidden; }
+.public-site .editorial-image img,
+.public-site .video-card video {
+  transition: transform .65s cubic-bezier(.2,.7,.2,1), filter .4s ease;
+}
+.public-site .editorial-image:hover img,
+.public-site .video-card:hover video {
+  transform: scale(1.025);
+  filter: saturate(1.04);
+}
+.public-site .recent-writing-item,
+.public-site .video-meta {
+  transition: background-color .25s ease, padding .25s ease, border-color .25s ease;
+}
+.public-site .recent-writing-item:hover {
+  background: #F5F0E9;
+  border-color: rgba(118,93,75,.45);
+  padding-left: 14px;
+  padding-right: 14px;
+}
+.public-site .video-card h3 { transition: color .22s ease, letter-spacing .22s ease; }
+.public-site .video-card:hover h3 { color: #765D4B; letter-spacing: .01em; }
+.public-site .video-card:hover .video-meta { border-color: #765D4B; }
+.public-site a:focus-visible,
+.public-site button:focus-visible {
+  outline: 2px solid #765D4B;
+  outline-offset: 4px;
+  border-radius: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .public-site *,
+  .public-site *::before,
+  .public-site *::after {
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+  }
+}
