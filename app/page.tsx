@@ -29,8 +29,8 @@ const collections = [
     title: "Letters I Never Sent",
     description: "Words that needed somewhere to exist.",
     href: "/collections/letters-i-never-sent",
-    image: "/images/cee-editorial.png",
-    position: "right",
+    image: null,
+    position: "center",
   },
 ];
 
@@ -94,14 +94,22 @@ export default function Home() {
               className="home-collection-card"
               key={collection.href}
             >
-              <div className="home-collection-card__image">
-                <Image
-                  src={collection.image}
-                  alt=""
-                  fill
-                  sizes="(max-width: 700px) 90vw, 25vw"
-                  style={{ objectPosition: collection.position }}
-                />
+              <div className={collection.image ? "home-collection-card__image" : "home-collection-card__image home-collection-card__image--letter"}>
+                {collection.image ? (
+                  <Image
+                    src={collection.image}
+                    alt=""
+                    fill
+                    sizes="(max-width: 700px) 90vw, 25vw"
+                    style={{ objectPosition: collection.position }}
+                  />
+                ) : (
+                  <div className="home-collection-card__letter-art" aria-hidden="true">
+                    <span>04 / THE UNSENT</span>
+                    <strong>Some words<br />stay on paper.</strong>
+                    <span className="home-collection-card__letter-rule" />
+                  </div>
+                )}
                 <span className="home-collection-card__number">
                   0{index + 1}
                 </span>
