@@ -7,6 +7,10 @@ export default function Footer() {
         <div className="site-footer__brand">
           <Link href="/" className="site-wordmark">Thoughts of Cee</Link>
           <p>Where feelings become words ...</p>
+          <p className="site-footer__description">
+            A collection of thoughts, experiences, and feelings. Words for the
+            things we sometimes find difficult to say.
+          </p>
         </div>
 
         <div className="site-footer__links" aria-label="Footer navigation">
@@ -14,12 +18,14 @@ export default function Footer() {
           <Link href="/letters">Letters</Link>
           <Link href="/fragments">Fragments</Link>
           <Link href="/about">About</Link>
+          <a href="mailto:thoughtsofcee@gmail.com">Contact</a>
         </div>
 
         <div className="site-footer__social">
           <a href="https://www.facebook.com/share/1FH9TDwGsF/?mibextid=wwXIfr" target="_blank" rel="noopener noreferrer">Facebook ↗</a>
           <a href="https://www.tiktok.com/@thoughtsofceee" target="_blank" rel="noopener noreferrer">TikTok ↗</a>
-          <a href="mailto:thoughtsofcee@gmail.com">Email ↗</a>
+          <span>Instagram · On pause</span>
+          <span>Pinterest · Coming soon</span>
         </div>
       </div>
 

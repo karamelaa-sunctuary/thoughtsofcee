@@ -50,7 +50,7 @@ export default function Home() {
       <section className="home-hero">
         <Image
           src="/images/cee-editorial.png"
-          alt="A quiet writing corner, seen from behind, with a journal open beside a sunlit window"
+          alt="A quiet writing space with books and a journal in warm natural light"
           fill
           priority
           sizes="100vw"
