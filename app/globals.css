@@ -744,7 +744,13 @@ a {
   text-transform: none;
 }
 
-.home-hero__title span {
+.home-hero__title .home-hero__ellipsis {
+  display: block;
+  width: fit-content;
+  margin-top: 0.16em;
+  font-size: 0.48em;
+  line-height: 0.55;
+  letter-spacing: 0.18em;
   white-space: nowrap;
 }
 
