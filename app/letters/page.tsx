@@ -8,24 +8,8 @@ export default function Letters() {
   return (
     <main className="min-h-screen bg-[#EAE4DB] px-6 py-16 text-black sm:px-10 sm:py-24">
 
-      <section className="mx-auto max-w-7xl">
+      <section className="mx-auto max-w-7xl"> 
 
-        {/* NAVIGATION */}
-        <div className="mb-16 flex items-center justify-between border-b border-black/30 pb-5">
-          <Link
-            href="/"
-            className="text-[10px] font-bold uppercase tracking-[0.2em] transition-opacity hover:opacity-50"
-          >
-            ← Home
-          </Link>
-
-          <Link
-            href="/fragments"
-            className="text-[10px] font-bold uppercase tracking-[0.2em] transition-opacity hover:opacity-50"
-          >
-            Fragments →
-          </Link>
-        </div>
 
         {/* HEADER */}
         <div className="mb-20">

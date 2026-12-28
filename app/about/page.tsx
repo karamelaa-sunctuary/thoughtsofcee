@@ -8,25 +8,8 @@ export default function AboutCee() {
 
       {/* OPENING */}
       <section className="px-6 pb-16 pt-20 sm:px-10 sm:pb-24 sm:pt-28">
-        <div className="mx-auto max-w-7xl">
-
-        <div className="mb-8 flex items-center justify-between border-b border-black/30 pb-5">
-  <Link
-    href="/"
-    className="text-[10px] font-bold uppercase tracking-[0.2em] text-black transition-opacity hover:opacity-50"
-  >
-    ← Home
-  </Link>
-
-  <Link
-    href="/fragments"
-    className="text-[10px] font-bold uppercase tracking-[0.2em] text-black transition-opacity hover:opacity-50"
-  >
-    Fragments →
-  </Link>
-</div>
-
-          <p className="mb-8 text-[10px] font-bold uppercase tracking-[0.25em] text-[#765D4B]">
+        <div className="mx-auto max-w-7xl"> 
+<p className="mb-8 text-[10px] font-bold uppercase tracking-[0.25em] text-[#765D4B]">
             A little about this space
           </p>
 
