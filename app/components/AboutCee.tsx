@@ -1,4 +1,3 @@
-
 export default function AboutCee() {
   return (
     <section className="bg-[#EAE4DB] px-6 py-24 sm:px-10 sm:py-32">
@@ -9,7 +8,7 @@ export default function AboutCee() {
 
         <div className="grid gap-12 md:grid-cols-[1.2fr_0.8fr] md:gap-20">
           <div>
-            <h2 className="font-[Impact,Haettenschweiler,'Arial_Narrow_Bold',sans-serif] text-5xl uppercase leading-[0.95] tracking-tight text-black sm:text-7xl lg:text-8xl">
+            <h2 className="font-heading text-5xl leading-[0.95] tracking-tight text-black sm:text-7xl lg:text-8xl">
               A place for the thoughts we carry quietly.
             </h2>
           </div>
@@ -25,7 +24,7 @@ export default function AboutCee() {
               </p>
             </div>
 
-            <p className="font-[KunstlerScript,cursive] text-4xl text-[#765D4B] sm:text-5xl">
+            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#765D4B]">
               With a little honesty, Cee.
             </p>
           </div>
@@ -33,7 +32,7 @@ export default function AboutCee() {
 
         <div className="mt-16 border-t border-black/30 pt-5">
           <p className="text-[10px] uppercase tracking-[0.2em] text-black">
-            Where feelings become words.
+            Where feelings become words ...
           </p>
         </div>
       </div>
