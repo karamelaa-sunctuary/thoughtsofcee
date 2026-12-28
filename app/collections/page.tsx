@@ -31,29 +31,8 @@ export default function Collections() {
   return (
     <main className="min-h-screen bg-[#F8F5F0] px-6 py-24">
 
-      <section className="mx-auto max-w-3xl">
+      <section className="mx-auto max-w-3xl"> 
 
-
-        {/* Navigation */}
-
-        <div className="mb-12 flex gap-6 text-sm text-[#8B6F5C]">
-
-          <Link
-            href="/"
-            className="transition hover:text-[#2E2A27]"
-          >
-            Home
-          </Link>
-
-
-          <Link
-            href="/fragments"
-            className="transition hover:text-[#2E2A27]"
-          >
-            Fragments
-          </Link>
-
-        </div>
 
 
 
