@@ -62,7 +62,8 @@ export default function Home() {
           <h1 className="home-hero__title">
             Where feelings
             <br />
-            become words <span>...</span>
+            become words
+            <span className="home-hero__ellipsis" aria-hidden="true">...</span>
           </h1>
           <p className="home-hero__intro">
             A quiet space for honest letters, small thoughts, and the in-between
