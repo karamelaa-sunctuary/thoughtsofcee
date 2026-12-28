@@ -1,6 +1,5 @@
 import Image from "next/image";
 import Link from "next/link";
-import Navbar from "./components/Navbar";
 import { writings } from "./data/writings";
 import NewsletterSignup from "./components/NewsletterSignup";
 
@@ -50,7 +49,7 @@ export default function Home() {
     <main className="home-page">
       <section className="home-hero">
         <Image
-          src="/images/cee-home-hero.jpg"
+          src="/images/cee-editorial.png"
           alt="A quiet writing corner, seen from behind, with a journal open beside a sunlit window"
           fill
           priority
