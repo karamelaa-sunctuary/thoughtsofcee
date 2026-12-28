@@ -129,13 +129,8 @@ export default function AboutCee() {
             Perhaps somewhere in these pages, you'll find a thought
             that feels a little familiar. Something you've felt,
             but never quite knew how to say.
-          </p>
-
-          <p className="kunstler mt-12 text-6xl text-[#765D4B] sm:text-7xl">
-            
-          </p>
-
-        </div>
+          </p> 
+</div>
       </section>
 
       {/* RETURN TO READING */}
