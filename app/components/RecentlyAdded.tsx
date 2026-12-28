@@ -33,7 +33,7 @@ export default function RecentlyAdded() {
         {recent.map((writing, index) => (
           <article
             key={writing.slug}
-            className="grid gap-5 border-b border-black/20 py-8 sm:grid-cols-[90px_1fr_160px] sm:gap-8 sm:py-10"
+            className="recent-writing-item grid gap-5 border-b border-black/20 py-8 sm:grid-cols-[90px_1fr_160px] sm:gap-8 sm:py-10"
           >
             <p className="text-xs font-bold tracking-widest text-[#765D4B]">
               0{index + 1}
