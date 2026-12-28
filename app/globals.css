@@ -851,6 +851,45 @@ a {
   transition: transform 500ms ease;
 }
 
+.home-collection-card__image--letter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #D8CABC;
+  color: #292522;
+}
+
+.home-collection-card__letter-art {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+  padding: 28px;
+  background:
+    linear-gradient(135deg, rgba(255,255,255,0.22), transparent 52%),
+    repeating-linear-gradient(0deg, transparent 0 31px, rgba(78,57,43,0.12) 32px);
+}
+
+.home-collection-card__letter-art > span:first-child {
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+}
+
+.home-collection-card__letter-art strong {
+  font-family: var(--font-editorial);
+  font-size: clamp(1.65rem, 2.5vw, 2.4rem);
+  font-weight: 600;
+  line-height: 0.98;
+}
+
+.home-collection-card__letter-rule {
+  width: 54px;
+  border-top: 1px solid currentColor;
+}
+
 .home-collection-card:hover .home-collection-card__image img {
   transform: scale(1.045);
 }
